@@ -2,17 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  afterNextRender,
   ElementRef,
   OnInit,
   PLATFORM_ID,
   computed,
+  effect,
   inject,
   signal,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { BaseChartDirective } from 'ng2-charts';
 import type { ChartData, ChartDataset, ChartOptions } from 'chart.js';
@@ -28,6 +29,7 @@ import {
   PointElement,
   Tooltip,
 } from 'chart.js';
+import { Observable } from 'rxjs';
 import { DashService } from './dash-service';
 import {
   DashboardSummaryDto,
@@ -36,9 +38,9 @@ import {
   TimeSeriesPointDto,
   UserSummaryDto,
 } from './dash.models';
+import { AdminUiService, isTypingTarget } from '../admin-ui.service';
 
 // Only the controllers/elements this dashboard actually draws.
-// `Filler` is required for the area fill under the users line.
 ChartJS.register(
   CategoryScale,
   LinearScale,
@@ -51,11 +53,15 @@ ChartJS.register(
   BarController
 );
 
-/** Resolved chart palette, read from CSS custom properties so the theme owns the colors. */
+/** Series the performance card can switch between. */
+export type Metric = 'revenue' | 'orders' | 'visitors';
+
 interface ChartTheme {
   users: string;
   usersFill: string;
   revenue: string;
+  orders: string;
+  visitors: string;
   grid: string;
   tick: string;
   surface: string;
@@ -64,27 +70,58 @@ interface ChartTheme {
 }
 
 const CHART_THEME_FALLBACK: ChartTheme = {
-  users: '#1570C4',
-  usersFill: 'rgba(21, 112, 196, 0.12)',
-  revenue: '#157F57',
-  grid: '#E3E8EF',
-  tick: '#56637A',
-  surface: '#FFFFFF',
-  tooltipBg: '#0D1529',
-  tooltipFg: '#F7F9FA',
+  // Raad series order: primary, accent, forest-500, info.
+  users: '#054239',
+  usersFill: 'rgba(5, 66, 57, 0.10)',
+  revenue: '#988561',
+  orders: '#428177',
+  visitors: '#33658a',
+  grid: '#e4e0d3',
+  tick: '#5f6662',
+  surface: '#ffffff',
+  tooltipBg: '#002623',
+  tooltipFg: '#f7f6f1',
 };
 
-type LoadState = 'loading' | 'ready' | 'error';
+type LoadState = 'idle' | 'loading' | 'ready' | 'error';
+
+const CHART_FONT = '"IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif';
+const PERIOD_KEY = 'admin.dashboard.period';
+const METRIC_KEY = 'admin.dashboard.metric';
+const AUTO_REFRESH_KEY = 'admin.dashboard.autoRefresh';
+
+/** A visit back to the tab after this long refreshes the data on its own. */
+const STALE_AFTER_MS = 5 * 60_000;
+
+/**
+ * Same points => same value. Without this, every refetch hands ng2-charts a new
+ * array and the chart replays its animation even when nothing changed.
+ */
+function sameSeries(a: readonly TimeSeriesPointDto[], b: readonly TimeSeriesPointDto[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  return a.every((p, i) => p.date === b[i].date && p.count === b[i].count);
+}
+
+function sameOrNull(a: TimeSeriesPointDto[] | null, b: TimeSeriesPointDto[] | null): boolean {
+  if (a === null || b === null) return a === b;
+  return sameSeries(a, b);
+}
 
 @Component({
   selector: 'app-dashboard-content',
-  imports: [CommonModule, RouterLink, BaseChartDirective],
+  imports: [RouterLink, BaseChartDirective],
   templateUrl: './dashboard-content.html',
   styleUrl: './dashboard-content.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:keydown)': 'onKeydown($event)',
+    '(document:visibilitychange)': 'onVisibilityChange()',
+  },
 })
 export class DashboardContent implements OnInit {
   private readonly dashService = inject(DashService);
+  private readonly ui = inject(AdminUiService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -96,46 +133,61 @@ export class DashboardContent implements OnInit {
   readonly translations = {
     ar: {
       dashboardOverview: 'نظرة عامة',
-      welcomeMessage: 'ملخص حالة المنصة والنشاط الأخير',
+      goodMorning: 'صباح الخير',
+      goodAfternoon: 'نهارك سعيد',
+      goodEvening: 'مساء الخير',
+      welcomeMessage: 'ملخص حالة المتجر والنشاط الأخير',
       lastUpdated: 'آخر تحديث',
       never: 'لم يتم التحديث بعد',
       exportReport: 'تصدير CSV',
+      print: 'طباعة',
       refresh: 'تحديث',
       refreshing: 'جاري التحديث…',
+      autoRefresh: 'تحديث تلقائي',
+      off: 'إيقاف',
+      everyMinute: 'كل دقيقة',
+      every5: 'كل 5 دقائق',
+      every15: 'كل 15 دقيقة',
       period: 'الفترة الزمنية',
       periodHint: 'تسري على كل الرسوم البيانية',
       totalUsers: 'إجمالي المستخدمين',
       totalOrders: 'إجمالي الطلبات',
       transactions: 'المعاملات',
       totalSales: 'إجمالي المبيعات',
+      visitors: 'الزوار',
+      avgOrderValue: 'متوسط قيمة الطلب',
       newLastMonth: 'جديد خلال الشهر الماضي',
       inLastMonth: 'خلال الشهر الماضي',
+      visitsLastMonth: 'زيارة خلال الشهر الماضي',
+      allTime: 'على كامل المدة',
       increase: 'ارتفاع',
       decrease: 'انخفاض',
       noChange: 'بدون تغيير',
       userGrowthAnalytics: 'نمو المستخدمين',
       trackUserRegistration: 'عدد المستخدمين التراكمي خلال الفترة المحددة',
-      revenueAnalytics: 'الإيرادات',
-      transactionRevenue: 'قيمة المعاملات خلال الفترة المحددة',
+      performance: 'أداء المتجر',
+      performanceHint: 'اختر المؤشر المعروض',
+      revenue: 'الإيرادات',
+      orders: 'الطلبات',
       growth: 'نمو',
       recentRegistrations: 'أحدث التسجيلات',
       latestUserSignups: 'آخر المستخدمين المسجلين',
       noRecentUsers: 'لا يوجد مستخدمون جدد',
-      user: 'مستخدم',
+      noData: 'لا توجد بيانات لهذه الفترة',
       verified: 'موثق',
       pending: 'قيد الانتظار',
       viewAll: 'عرض الكل',
       recentOrder: 'أحدث الطلبات',
-      latestJobOpportunities: 'آخر الطلبات الواردة',
+      latestOrders: 'آخر الطلبات الواردة',
       noRecentOrders: 'لا توجد طلبات حديثة',
       items: 'عنصر',
       newInRange: 'مستخدمون جدد',
       totalInRange: 'إجمالي الفترة',
       dailyAverage: 'المتوسط اليومي',
+      peak: 'أعلى يوم',
       trend: 'الاتجاه',
       trendHint: 'النصف الثاني مقابل الأول',
       totalUsersLabel: 'المستخدمون',
-      revenue: 'الإيرادات',
       unknownUser: 'مستخدم غير معروف',
       unknown: 'غير معروف',
       pendingStatus: 'قيد الانتظار',
@@ -156,55 +208,89 @@ export class DashboardContent implements OnInit {
       loading: 'جاري التحميل',
       showTable: 'عرض كجدول',
       hideTable: 'إخفاء الجدول',
+      expand: 'توسيع',
+      collapse: 'تصغير',
+      downloadPng: 'تنزيل كصورة',
       date: 'التاريخ',
       value: 'القيمة',
       chartSummaryUsers: 'رسم خطي لعدد المستخدمين التراكمي',
-      chartSummaryRevenue: 'رسم بياني لقيمة الإيرادات',
-      status: 'الحالة',
+      chartSummaryMetric: 'رسم بياني لـ',
       order: 'طلب',
+      quickActions: 'إجراءات سريعة',
+      products: 'المنتجات',
+      categories: 'الفئات',
+      coupons: 'الكوبونات',
+      carousels: 'العروض المتحركة',
+      users: 'المستخدمون',
+      monitoring: 'المراقبة',
+      health: 'صحة النظام',
+      shipping: 'الشحن',
+      shortcutsHint: 'اضغط ? لعرض الاختصارات',
+      heroEyebrow: 'لوحة إدارة متجر الجوهرة',
+      heroLead1: 'خلال الشهر الماضي وصلك',
+      heroLead2: 'طلب بقيمة',
+      heroLead3: 'وانضم',
+      heroLead4: 'مستخدم جديد.',
+      analytics: 'التحليلات',
+      activity: 'النشاط الأخير',
     },
     en: {
       dashboardOverview: 'Overview',
-      welcomeMessage: 'Platform totals and the latest activity',
+      goodMorning: 'Good morning',
+      goodAfternoon: 'Good afternoon',
+      goodEvening: 'Good evening',
+      welcomeMessage: 'Store totals and the latest activity',
       lastUpdated: 'Last updated',
       never: 'Not loaded yet',
       exportReport: 'Export CSV',
+      print: 'Print',
       refresh: 'Refresh',
       refreshing: 'Refreshing…',
+      autoRefresh: 'Auto refresh',
+      off: 'Off',
+      everyMinute: 'Every minute',
+      every5: 'Every 5 minutes',
+      every15: 'Every 15 minutes',
       period: 'Date range',
-      periodHint: 'Applies to both charts',
+      periodHint: 'Applies to every chart',
       totalUsers: 'Total users',
       totalOrders: 'Total orders',
       transactions: 'Transactions',
       totalSales: 'Total sales',
+      visitors: 'Visitors',
+      avgOrderValue: 'Average order value',
       newLastMonth: 'new last month',
       inLastMonth: 'last month',
+      visitsLastMonth: 'visits last month',
+      allTime: 'all time',
       increase: 'up',
       decrease: 'down',
       noChange: 'no change',
       userGrowthAnalytics: 'User growth',
       trackUserRegistration: 'Cumulative users over the selected range',
-      revenueAnalytics: 'Revenue',
-      transactionRevenue: 'Transaction value over the selected range',
+      performance: 'Store performance',
+      performanceHint: 'Pick the metric to chart',
+      revenue: 'Revenue',
+      orders: 'Orders',
       growth: 'growth',
       recentRegistrations: 'Recent registrations',
       latestUserSignups: 'Newest registered users',
       noRecentUsers: 'No new users',
-      user: 'User',
+      noData: 'No data for this range',
       verified: 'Verified',
       pending: 'Pending',
       viewAll: 'View all',
       recentOrder: 'Recent orders',
-      latestJobOpportunities: 'Latest incoming orders',
+      latestOrders: 'Latest incoming orders',
       noRecentOrders: 'No recent orders',
       items: 'items',
       newInRange: 'New users',
       totalInRange: 'Range total',
       dailyAverage: 'Daily average',
+      peak: 'Best day',
       trend: 'Trend',
       trendHint: '2nd half vs 1st',
       totalUsersLabel: 'Users',
-      revenue: 'Revenue',
       unknownUser: 'Unknown user',
       unknown: 'Unknown',
       pendingStatus: 'Pending',
@@ -225,12 +311,31 @@ export class DashboardContent implements OnInit {
       loading: 'Loading',
       showTable: 'Show as table',
       hideTable: 'Hide table',
+      expand: 'Expand',
+      collapse: 'Collapse',
+      downloadPng: 'Download as image',
       date: 'Date',
       value: 'Value',
       chartSummaryUsers: 'Line chart of cumulative users',
-      chartSummaryRevenue: 'Chart of revenue value',
-      status: 'Status',
+      chartSummaryMetric: 'Chart of',
       order: 'Order',
+      quickActions: 'Quick actions',
+      products: 'Products',
+      categories: 'Categories',
+      coupons: 'Coupons',
+      carousels: 'Carousels',
+      users: 'Users',
+      monitoring: 'Monitoring',
+      health: 'System health',
+      shipping: 'Shipping',
+      shortcutsHint: 'Press ? for shortcuts',
+      heroEyebrow: 'Aljawhara store admin',
+      heroLead1: 'Last month you received',
+      heroLead2: 'orders worth',
+      heroLead3: 'and',
+      heroLead4: 'new users joined.',
+      analytics: 'Analytics',
+      activity: 'Recent activity',
     },
   } as const;
 
@@ -239,15 +344,8 @@ export class DashboardContent implements OnInit {
     return dict[key] ?? key;
   }
 
-  /**
-   * Arabic keeps its month names but uses Latin digits, matching the metrics.
-   * Mixing Arabic-Indic digits on the axes with Latin digits in the KPI tiles
-   * made the same quantities look like two different number systems.
-   */
-  private get dateLocale(): string {
-    return this.currentLanguage() === 'ar' ? 'ar-u-nu-latn' : 'en-US';
-  }
-  private get numberLocale(): string {
+  /** Arabic month names with Latin digits, matching the metrics. */
+  private get locale(): string {
     return this.currentLanguage() === 'ar' ? 'ar-u-nu-latn' : 'en-US';
   }
 
@@ -256,126 +354,214 @@ export class DashboardContent implements OnInit {
   readonly summary = signal<DashboardSummaryDto | null>(null);
   readonly lastOrders = signal<OrderSummaryDto[]>([]);
   readonly lastUsers = signal<UserSummaryDto[]>([]);
-  readonly usersSeries = signal<TimeSeriesPointDto[]>([]);
-  readonly revenueSeries = signal<TimeSeriesPointDto[]>([]);
-  readonly selectedPeriod = signal<Period>('30d');
+  readonly usersSeries = signal<TimeSeriesPointDto[]>([], { equal: sameSeries });
+  readonly metricSeries = {
+    revenue: signal<TimeSeriesPointDto[] | null>(null, { equal: sameOrNull }),
+    orders: signal<TimeSeriesPointDto[] | null>(null, { equal: sameOrNull }),
+    visitors: signal<TimeSeriesPointDto[] | null>(null, { equal: sameOrNull }),
+  };
+  readonly metricStates = {
+    revenue: signal<LoadState>('idle'),
+    orders: signal<LoadState>('idle'),
+    visitors: signal<LoadState>('idle'),
+  };
+
+  readonly selectedPeriod = signal<Period>(this.initialPeriod());
+  readonly activeMetric = signal<Metric>(this.initialMetric());
+  readonly autoRefreshMinutes = signal<number>(this.initialAutoRefresh());
   readonly lastUpdatedAt = signal<Date | null>(null);
+  /** Ticks every 30s so relative times stay current without touching the charts. */
+  readonly now = signal(Date.now());
 
   readonly summaryState = signal<LoadState>('loading');
   readonly usersChartState = signal<LoadState>('loading');
-  readonly revenueChartState = signal<LoadState>('loading');
   readonly recentUsersState = signal<LoadState>('loading');
   readonly recentOrdersState = signal<LoadState>('loading');
 
-  /**
-   * True once the page has rendered real data. Before that a section shows a
-   * skeleton; after it, a refetch dims the existing render instead of flashing
-   * a skeleton and shifting the layout.
-   */
+  /** True once real data has rendered; later refetches dim instead of flashing skeletons. */
   readonly hasRendered = signal(false);
+
+  readonly metricState = computed(() => this.metricStates[this.activeMetric()]());
+  readonly activeSeries = computed(() => this.metricSeries[this.activeMetric()]() ?? []);
+  readonly activeSeriesLoaded = computed(() => this.metricSeries[this.activeMetric()]() !== null);
 
   readonly isBusy = computed(
     () =>
       this.summaryState() === 'loading' ||
       this.usersChartState() === 'loading' ||
-      this.revenueChartState() === 'loading'
+      this.metricState() === 'loading'
   );
 
   readonly displayPeriods: readonly Period[] = ['7d', '30d', '90d', '180d', '1y'];
+  readonly metrics: readonly Metric[] = ['revenue', 'orders', 'visitors'];
+  readonly autoRefreshOptions: readonly { minutes: number; key: string }[] = [
+    { minutes: 0, key: 'off' },
+    { minutes: 1, key: 'everyMinute' },
+    { minutes: 5, key: 'every5' },
+    { minutes: 15, key: 'every15' },
+  ];
 
-  /** Stable arrays so skeleton loops don't allocate on every change detection. */
-  readonly kpiSkeletons: readonly number[] = [1, 2, 3, 4];
+  readonly quickActions: readonly { link: string; key: string; icon: string }[] = [
+    { link: '/admin/product', key: 'products', icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4' },
+    { link: '/admin/order', key: 'orders', icon: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z' },
+    { link: '/admin/category', key: 'categories', icon: 'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z' },
+    { link: '/admin/coupons', key: 'coupons', icon: 'M9 14l6-6M9.5 8.5h.01M14.5 13.5h.01M5 7a2 2 0 012-2h10a2 2 0 012 2v3a2 2 0 000 4v3a2 2 0 01-2 2H7a2 2 0 01-2-2v-3a2 2 0 000-4V7z' },
+    { link: '/admin/carousel', key: 'carousels', icon: 'M4 5h16a1 1 0 0 1 1 1v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a1 1 0 0 1 1-1zM8 5v14m8-14v14' },
+    { link: '/admin/user-management', key: 'users', icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' },
+    { link: '/admin/shipping', key: 'shipping', icon: 'M3 7h11v10H3zM14 10h4l3 4v3h-7M5 19a2 2 0 104 0 2 2 0 00-4 0zm11 0a2 2 0 104 0 2 2 0 00-4 0z' },
+    { link: '/admin/monitoring', key: 'monitoring', icon: 'M3 12h4l3-8 4 16 3-8h4' },
+  ];
+
+  readonly kpiSkeletons: readonly number[] = [1, 2, 3, 4, 5, 6];
   readonly rowSkeletons: readonly number[] = [1, 2, 3, 4, 5];
 
   readonly showUsersTable = signal(false);
-  readonly showRevenueTable = signal(false);
+  readonly showMetricTable = signal(false);
+  readonly usersExpanded = signal(false);
+  readonly metricExpanded = signal(false);
 
-  /** Bumped whenever the active theme changes, so chart colors are re-read. */
-  private readonly themeVersion = signal(0);
   private readonly prefersReducedMotion = signal(false);
-
-  // ---------------------------------------------------------------- lifecycle
+  private autoRefreshTimer: ReturnType<typeof setInterval> | undefined;
 
   private readonly charts = viewChildren(BaseChartDirective);
+  private readonly usersChart = viewChild('usersChart', { read: BaseChartDirective });
+  private readonly metricChart = viewChild('metricChart', { read: BaseChartDirective });
 
   constructor() {
-    // The surface probe can only be measured once the view exists, so re-read
-    // the palette after the first render.
-    afterNextRender(() => this.themeVersion.update((v) => v + 1));
+    // (Re)arm the auto-refresh timer whenever its interval changes.
+    effect((onCleanup) => {
+      const minutes = this.autoRefreshMinutes();
+      if (!this.isBrowser || minutes <= 0) return;
+      const timer = setInterval(() => {
+        // Skip while the tab is in the background; visibilitychange catches up.
+        if (!document.hidden) this.refreshData();
+      }, minutes * 60_000);
+      onCleanup(() => clearInterval(timer));
+    });
+
+    // A card spanning two columns needs Chart.js to re-measure once the grid settles.
+    effect(() => {
+      this.usersExpanded();
+      this.metricExpanded();
+      this.resizeChartsNextFrame();
+    });
   }
 
   ngOnInit(): void {
     this.detectLanguage();
-    this.watchDocument();
-    this.watchMediaPreferences();
-    this.watchContainerResize();
+    this.watchLanguage();
+    this.watchReducedMotion();
+    this.startClock();
     this.loadAll();
   }
 
-  /**
-   * Chart.js can keep a stale canvas width when the card is resized by
-   * something other than the window — collapsing the admin drawer, or crossing
-   * the xl breakpoint — which pushes the y-axis labels outside the card.
-   * Re-measuring on container resize keeps the canvas inside its frame.
-   */
-  private watchContainerResize(): void {
-    if (!this.isBrowser || typeof ResizeObserver === 'undefined') return;
-
-    let frame = 0;
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        for (const chart of this.charts()) chart.chart?.resize();
-      });
-    });
-    observer.observe(this.host.nativeElement);
-
-    this.destroyRef.onDestroy(() => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    });
-  }
+  // ---------------------------------------------------------------- watchers
 
   /**
-   * The shell writes `lang`/`dir` (and a theme may write `data-theme`) onto
-   * <html>. Observing those attributes replaces the old 1s polling interval.
+   * Only `lang` matters here. The old observer also listened to `dir`, `class`
+   * and `data-theme` and bumped a theme counter on every write; the admin shell
+   * re-wrote `dir` once a second, so both charts were rebuilt and re-animated
+   * every second - the "refreshes on its own" bug.
    */
-  private watchDocument(): void {
+  private watchLanguage(): void {
     if (!this.isBrowser) return;
-    const observer = new MutationObserver(() => {
-      this.detectLanguage();
-      this.themeVersion.update((v) => v + 1);
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['lang', 'dir', 'data-theme', 'class'],
-    });
+    const observer = new MutationObserver(() => this.detectLanguage());
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     this.destroyRef.onDestroy(() => observer.disconnect());
-  }
-
-  private watchMediaPreferences(): void {
-    if (!this.isBrowser || typeof window.matchMedia !== 'function') return;
-
-    const dark = window.matchMedia('(prefers-color-scheme: dark)');
-    const onDark = () => this.themeVersion.update((v) => v + 1);
-    dark.addEventListener('change', onDark);
-
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onMotion = () => this.prefersReducedMotion.set(motion.matches);
-    this.prefersReducedMotion.set(motion.matches);
-    motion.addEventListener('change', onMotion);
-
-    this.destroyRef.onDestroy(() => {
-      dark.removeEventListener('change', onDark);
-      motion.removeEventListener('change', onMotion);
-    });
   }
 
   private detectLanguage(): void {
     if (!this.isBrowser) return;
     const html = document.documentElement;
-    const isArabic = html.lang === 'ar' || html.dir === 'rtl';
-    this.currentLanguage.set(isArabic ? 'ar' : 'en');
+    this.currentLanguage.set(html.lang === 'ar' || html.dir === 'rtl' ? 'ar' : 'en');
+  }
+
+  private watchReducedMotion(): void {
+    if (!this.isBrowser || typeof window.matchMedia !== 'function') return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onMotion = () => this.prefersReducedMotion.set(motion.matches);
+    onMotion();
+    motion.addEventListener('change', onMotion);
+    this.destroyRef.onDestroy(() => motion.removeEventListener('change', onMotion));
+  }
+
+  private startClock(): void {
+    if (!this.isBrowser) return;
+    const timer = setInterval(() => this.now.set(Date.now()), 30_000);
+    this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
+
+  private resizeChartsNextFrame(): void {
+    if (!this.isBrowser) return;
+    requestAnimationFrame(() => {
+      for (const chart of this.charts()) chart.chart?.resize();
+    });
+  }
+
+  onVisibilityChange(): void {
+    if (!this.isBrowser || document.hidden) return;
+    const at = this.lastUpdatedAt();
+    const autoMs = this.autoRefreshMinutes() * 60_000;
+    const staleAfter = autoMs > 0 ? Math.min(autoMs, STALE_AFTER_MS) : STALE_AFTER_MS;
+    if (at && Date.now() - at.getTime() > staleAfter) this.refreshData();
+  }
+
+  // --------------------------------------------------------------- shortcuts
+
+  onKeydown(event: KeyboardEvent): void {
+    if (
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      this.ui.shortcutsOpen() ||
+      isTypingTarget(event)
+    ) {
+      return;
+    }
+
+    // Physical keys (`code`), so shortcuts also work on an Arabic keyboard layout.
+    const code = event.code;
+    const digit = /^(Digit|Numpad)([1-9])$/.exec(code);
+    const periodIndex = digit ? Number(digit[2]) - 1 : -1;
+    if (event.shiftKey) return;
+
+    if (code === 'KeyR') {
+      event.preventDefault();
+      if (!this.isBusy()) this.refreshData();
+    } else if (code === 'KeyE') {
+      event.preventDefault();
+      if (this.hasRendered()) this.exportReport();
+    } else if (code === 'KeyP') {
+      event.preventDefault();
+      this.print();
+    } else if (periodIndex >= 0 && periodIndex < this.displayPeriods.length) {
+      event.preventDefault();
+      this.onPeriodChange(this.displayPeriods[periodIndex]);
+    }
+  }
+
+  // ------------------------------------------------------------ preferences
+
+  private initialPeriod(): Period {
+    const saved = this.ui.read(PERIOD_KEY) as Period | null;
+    return saved && ['7d', '30d', '90d', '180d', '1y'].includes(saved) ? saved : '30d';
+  }
+
+  private initialMetric(): Metric {
+    const saved = this.ui.read(METRIC_KEY) as Metric | null;
+    return saved && ['revenue', 'orders', 'visitors'].includes(saved) ? saved : 'revenue';
+  }
+
+  private initialAutoRefresh(): number {
+    const saved = Number(this.ui.read(AUTO_REFRESH_KEY));
+    return [1, 5, 15].includes(saved) ? saved : 0;
+  }
+
+  setAutoRefresh(minutes: number): void {
+    this.autoRefreshMinutes.set(minutes);
+    this.ui.write(AUTO_REFRESH_KEY, String(minutes));
+    (document.activeElement as HTMLElement | null)?.blur();
   }
 
   // ------------------------------------------------------------- data loading
@@ -398,6 +584,7 @@ export class DashboardContent implements OnInit {
           this.summaryState.set('ready');
           this.hasRendered.set(true);
           this.lastUpdatedAt.set(new Date());
+          this.now.set(Date.now());
         },
         error: () => this.summaryState.set('error'),
       });
@@ -406,7 +593,7 @@ export class DashboardContent implements OnInit {
   loadRecentUsers(): void {
     this.recentUsersState.set('loading');
     this.dashService
-      .getLastUsers(5)
+      .getLastUsers(6)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
@@ -420,7 +607,7 @@ export class DashboardContent implements OnInit {
   loadRecentOrders(): void {
     this.recentOrdersState.set('loading');
     this.dashService
-      .getLastOrders(5)
+      .getLastOrders(6)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
@@ -431,99 +618,190 @@ export class DashboardContent implements OnInit {
       });
   }
 
+  /** Users chart plus the active metric; inactive metrics load when picked. */
   loadCharts(): void {
-    this.usersChartState.set('loading');
-    this.revenueChartState.set('loading');
-    const period = this.selectedPeriod();
+    this.loadUsersChart();
+    // Other metrics were fetched for an older range or time: drop them.
+    for (const metric of this.metrics) {
+      if (metric !== this.activeMetric()) {
+        this.metricSeries[metric].set(null);
+        this.metricStates[metric].set('idle');
+      }
+    }
+    this.loadMetric(this.activeMetric());
+  }
 
+  loadUsersChart(): void {
+    const period = this.selectedPeriod();
+    this.usersChartState.set('loading');
     this.dashService
       .getUsersChart(period)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (data) => {
+          if (period !== this.selectedPeriod()) return;
           this.usersSeries.set(data);
           this.usersChartState.set('ready');
         },
         error: () => this.usersChartState.set('error'),
       });
+  }
 
-    this.dashService
-      .getTransactionsChart(period)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (data) => {
-          this.revenueSeries.set(data);
-          this.revenueChartState.set('ready');
-        },
-        error: () => this.revenueChartState.set('error'),
-      });
+  loadMetric(metric: Metric): void {
+    const period = this.selectedPeriod();
+    const request: Observable<TimeSeriesPointDto[]> =
+      metric === 'revenue'
+        ? this.dashService.getTransactionsChart(period)
+        : metric === 'orders'
+          ? this.dashService.getOrdersChart(period)
+          : this.dashService.getVisitorsChart(period);
+
+    this.metricStates[metric].set('loading');
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (data) => {
+        // Ignore a late answer for a range the user already left.
+        if (period !== this.selectedPeriod()) return;
+        this.metricSeries[metric].set(data);
+        this.metricStates[metric].set('ready');
+      },
+      error: () => this.metricStates[metric].set('error'),
+    });
   }
 
   onPeriodChange(period: Period): void {
     if (this.selectedPeriod() === period) return;
     this.selectedPeriod.set(period);
+    this.ui.write(PERIOD_KEY, period);
     this.loadCharts();
+  }
+
+  onMetricChange(metric: Metric): void {
+    if (this.activeMetric() === metric) return;
+    this.activeMetric.set(metric);
+    this.ui.write(METRIC_KEY, metric);
+    if (this.metricStates[metric]() === 'idle' || this.metricStates[metric]() === 'error') {
+      this.loadMetric(metric);
+    }
   }
 
   refreshData(): void {
     this.loadAll();
   }
 
-  // ------------------------------------------------------------------- totals
+  print(): void {
+    if (this.isBrowser) window.print();
+  }
 
-  readonly totalUsers = computed(() => this.summary()?.users.total ?? 0);
-  readonly totalOrders = computed(() => this.summary()?.orders.total ?? 0);
-  readonly totalTransactions = computed(() => this.summary()?.transactions.total ?? 0);
-  readonly totalSales = computed(() => this.summary()?.sales.total ?? 0);
+  // ------------------------------------------------------------------- header
+
+  readonly greeting = computed(() => {
+    const hour = new Date(this.now()).getHours();
+    if (hour < 12) return this.t('goodMorning');
+    if (hour < 18) return this.t('goodAfternoon');
+    return this.t('goodEvening');
+  });
+
+  readonly todayLabel = computed(() =>
+    new Date(this.now()).toLocaleDateString(this.locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    })
+  );
+
+  readonly lastUpdatedLabel = computed(() => {
+    const at = this.lastUpdatedAt();
+    if (!at) return this.t('never');
+    return this.timeAgo(at.getTime());
+  });
+
+  readonly lastUpdatedExact = computed(() => {
+    const at = this.lastUpdatedAt();
+    return at ? at.toLocaleString(this.locale) : '';
+  });
+
+  // --------------------------------------------------------------------- KPIs
 
   /**
-   * The summary endpoint returns an unfiltered all-time `total` alongside a
-   * `lastMonth` that counts only records created inside last calendar month
-   * (AnalyticsService.GetDashboardSummaryAsync). Those two cannot produce a
-   * month-over-month rate — the old `(total - lastMonth) / lastMonth` measured
-   * how many times the all-time total exceeds one month's intake and rendered
-   * it as "+N% vs last month". A real MoM needs the month before last, which
-   * this payload does not carry, so the tile states last month's figure
-   * plainly instead of implying a trend.
+   * `total` is all-time and `lastMonth` counts only last calendar month, so the
+   * pair cannot produce a month-over-month rate; tiles state last month's
+   * figure plainly instead of implying a trend.
    */
   readonly kpis = computed(() => {
-    const summary = this.summary();
+    const s = this.summary();
     const since = this.t('newLastMonth');
+    const orders = s?.orders.total ?? 0;
+    const sales = s?.sales.total ?? 0;
+    const lastMonthOrders = s?.orders.lastMonth ?? 0;
+    const lastMonthSales = s?.sales.lastMonth ?? 0;
 
     return [
       {
-        key: 'users',
-        label: this.t('totalUsers'),
-        value: this.formatNumber(this.totalUsers()),
-        sub: `${this.formatNumber(summary?.users.lastMonth ?? 0)} ${since}`,
-        link: '/admin/user-management',
-        accent: 'users' as const,
+        key: 'sales',
+        tone: 'accent',
+        label: this.t('totalSales'),
+        value: this.formatCurrency(sales),
+        sub: `${this.formatCurrency(lastMonthSales)} ${this.t('inLastMonth')}`,
+        link: '/admin/transaction',
+        icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z',
       },
       {
         key: 'orders',
+        tone: 'primary',
         label: this.t('totalOrders'),
-        value: this.formatNumber(this.totalOrders()),
-        sub: `${this.formatNumber(summary?.orders.lastMonth ?? 0)} ${since}`,
+        value: this.formatNumber(orders),
+        sub: `${this.formatNumber(lastMonthOrders)} ${since}`,
         link: '/admin/order',
-        accent: 'orders' as const,
+        icon: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z',
+      },
+      {
+        key: 'aov',
+        tone: 'info',
+        label: this.t('avgOrderValue'),
+        value: this.formatCurrency(orders ? sales / orders : 0, 2),
+        sub: `${this.formatCurrency(lastMonthOrders ? lastMonthSales / lastMonthOrders : 0, 2)} ${this.t('inLastMonth')}`,
+        link: '/admin/order',
+        icon: 'M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z',
+      },
+      {
+        key: 'users',
+        tone: 'success',
+        label: this.t('totalUsers'),
+        value: this.formatNumber(s?.users.total ?? 0),
+        sub: `${this.formatNumber(s?.users.lastMonth ?? 0)} ${since}`,
+        link: '/admin/user-management',
+        icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z',
       },
       {
         key: 'transactions',
+        tone: 'warning',
         label: this.t('transactions'),
-        value: this.formatNumber(this.totalTransactions()),
-        sub: `${this.formatNumber(summary?.transactions.lastMonth ?? 0)} ${since}`,
+        value: this.formatNumber(s?.transactions.total ?? 0),
+        sub: `${this.formatNumber(s?.transactions.lastMonth ?? 0)} ${since}`,
         link: '/admin/transaction',
-        accent: 'transactions' as const,
+        icon: 'M3 10h18M7 15h2m4 0h4M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z',
       },
       {
-        key: 'sales',
-        label: this.t('totalSales'),
-        value: this.formatCurrency(this.totalSales()),
-        sub: `${this.formatCurrency(summary?.sales.lastMonth ?? 0)} ${this.t('inLastMonth')}`,
-        link: '/admin/transaction',
-        accent: 'sales' as const,
+        key: 'visitors',
+        tone: 'danger',
+        label: this.t('visitors'),
+        value: this.formatNumber(s?.visitors?.total ?? 0),
+        sub: `${this.formatNumber(s?.visitors?.lastMonth ?? 0)} ${this.t('visitsLastMonth')}`,
+        link: '/admin/monitoring',
+        icon: 'M15 12a3 3 0 11-6 0 3 3 0 016 0zM2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z',
       },
     ];
+  });
+
+  /** Last month's headline numbers for the hero sentence. */
+  readonly heroStats = computed(() => {
+    const s = this.summary();
+    return {
+      orders: this.formatNumber(s?.orders.lastMonth ?? 0),
+      sales: this.formatCurrency(s?.sales.lastMonth ?? 0),
+      users: this.formatNumber(s?.users.lastMonth ?? 0),
+    };
   });
 
   // ------------------------------------------------------------ chart summary
@@ -533,14 +811,7 @@ export class DashboardContent implements OnInit {
     return this.usersSeries().map((point) => (running += point.count));
   });
 
-  /**
-   * Trend compares the second half of the range against the first half.
-   *
-   * Comparing the first data point to the last one (what this page used to do)
-   * is not a growth rate: on a cumulative series it reports day one against the
-   * running total, and on a daily series it compares two arbitrary single days.
-   * Half-over-half is stable and actually answers "is this picking up?".
-   */
+  /** Second half of the range against the first half: stable, and answers "is it picking up?". */
   private halfOverHalf(values: readonly number[]): number {
     if (values.length < 4) return 0;
     const mid = Math.floor(values.length / 2);
@@ -550,7 +821,6 @@ export class DashboardContent implements OnInit {
     return Math.round(((sum(values.slice(mid)) - first) / first) * 100);
   }
 
-  /** New signups across the whole range (the cumulative line's end value). */
   readonly usersNewInRange = computed(() => {
     const values = this.usersCumulative();
     return values.length ? values[values.length - 1] : 0;
@@ -560,20 +830,30 @@ export class DashboardContent implements OnInit {
     this.halfOverHalf(this.usersSeries().map((point) => point.count))
   );
 
-  readonly revenueTotal = computed(() =>
-    this.revenueSeries().reduce((sum, point) => sum + point.count, 0)
+  readonly metricTotal = computed(() =>
+    this.activeSeries().reduce((sum, point) => sum + point.count, 0)
   );
 
-  readonly revenueDailyAverage = computed(() => {
-    const series = this.revenueSeries();
-    return series.length ? Math.round(this.revenueTotal() / series.length) : 0;
+  readonly metricDailyAverage = computed(() => {
+    const series = this.activeSeries();
+    return series.length ? this.metricTotal() / series.length : 0;
   });
 
-  readonly revenueTrend = computed(() =>
-    this.halfOverHalf(this.revenueSeries().map((point) => point.count))
+  readonly metricPeak = computed(() => {
+    const series = this.activeSeries();
+    if (!series.length) return null;
+    return series.reduce((best, p) => (p.count > best.count ? p : best), series[0]);
+  });
+
+  readonly metricTrend = computed(() =>
+    this.halfOverHalf(this.activeSeries().map((point) => point.count))
   );
 
-  /** Table-view twin rows — every charted value is readable without hovering. */
+  /** Revenue reads as money; orders and visitors are counts. */
+  formatMetric(value: number, metric: Metric = this.activeMetric()): string {
+    return metric === 'revenue' ? this.formatCurrency(value) : this.formatNumber(Math.round(value));
+  }
+
   readonly usersTableRows = computed(() => {
     const cumulative = this.usersCumulative();
     return this.usersSeries().map((point, i) => ({
@@ -582,85 +862,51 @@ export class DashboardContent implements OnInit {
     }));
   });
 
-  readonly revenueTableRows = computed(() =>
-    this.revenueSeries().map((point) => ({
+  readonly metricTableRows = computed(() =>
+    this.activeSeries().map((point) => ({
       date: this.formatDate(point.date),
-      value: this.formatCurrency(point.count),
+      value: this.formatMetric(point.count),
     }))
   );
 
   // -------------------------------------------------------------- chart theme
 
   /**
-   * Relative luminance of the card the charts actually sit on. Driving the
-   * palette off the rendered surface keeps marks legible no matter how the
-   * theme is applied (data-theme, OS preference, or neither).
+   * The palette follows the admin theme toggle directly. The old code measured
+   * the card's pixel colour, which needed a DOM probe and an attribute observer
+   * - the observer is what turned the shell's per-second `dir` write into a
+   * per-second chart rebuild.
    */
-  private isDarkSurface(): boolean {
-    const probe = this.host.nativeElement.querySelector('.surface-probe');
-    if (!probe) return false;
-
-    const color = getComputedStyle(probe).backgroundColor;
-    if (!color) return false;
-
-    // Paint the color and read the pixel back rather than parsing the string:
-    // DaisyUI themes serialize as `oklch(...)`, which no simple regex handles.
-    const canvas = document.createElement('canvas');
-    canvas.width = 1;
-    canvas.height = 1;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return false;
-
-    ctx.fillStyle = '#ffffff'; // kept if `color` is not a value the browser accepts
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, 1, 1);
-
-    const [red, green, blue, alpha] = ctx.getImageData(0, 0, 1, 1).data;
-    if (alpha === 0) return false; // transparent surface: assume the light default
-
-    const [r, g, b] = [red, green, blue].map((byte) => {
-      const channel = byte / 255;
-      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.35;
-  }
-
   private readonly chartTheme = computed<ChartTheme>(() => {
-    this.themeVersion();
+    const suffix = this.ui.theme() === 'dark' ? '-dark' : '-light';
     if (!this.isBrowser) return CHART_THEME_FALLBACK;
-
     const styles = getComputedStyle(this.host.nativeElement);
-    const suffix = this.isDarkSurface() ? '-dark' : '-light';
-    const read = (name: string, fallback: string) =>
-      styles.getPropertyValue(`${name}${suffix}`).trim() || fallback;
+    const read = (name: keyof ChartTheme, cssName: string) =>
+      styles.getPropertyValue(`${cssName}${suffix}`).trim() || CHART_THEME_FALLBACK[name];
 
     return {
-      users: read('--chart-users', CHART_THEME_FALLBACK.users),
-      usersFill: read('--chart-users-fill', CHART_THEME_FALLBACK.usersFill),
-      revenue: read('--chart-revenue', CHART_THEME_FALLBACK.revenue),
-      grid: read('--chart-grid', CHART_THEME_FALLBACK.grid),
-      tick: read('--chart-tick', CHART_THEME_FALLBACK.tick),
-      surface: read('--chart-surface', CHART_THEME_FALLBACK.surface),
-      tooltipBg: read('--chart-tooltip-bg', CHART_THEME_FALLBACK.tooltipBg),
-      tooltipFg: read('--chart-tooltip-fg', CHART_THEME_FALLBACK.tooltipFg),
+      users: read('users', '--chart-users'),
+      usersFill: read('usersFill', '--chart-users-fill'),
+      revenue: read('revenue', '--chart-revenue'),
+      orders: read('orders', '--chart-orders'),
+      visitors: read('visitors', '--chart-visitors'),
+      grid: read('grid', '--chart-grid'),
+      tick: read('tick', '--chart-tick'),
+      surface: read('surface', '--chart-surface'),
+      tooltipBg: read('tooltipBg', '--chart-tooltip-bg'),
+      tooltipFg: read('tooltipFg', '--chart-tooltip-fg'),
     };
   });
 
   private readonly animationDuration = computed(() => (this.prefersReducedMotion() ? 0 : 420));
 
-  /** Series colors for the legend dots, so they always match the rendered marks. */
   readonly usersColor = computed(() => this.chartTheme().users);
-  readonly revenueColor = computed(() => this.chartTheme().revenue);
-
-  private readonly chartLabels = computed(() =>
-    this.usersSeries().map((point) => this.formatDate(point.date))
-  );
+  readonly metricColor = computed(() => this.chartTheme()[this.activeMetric()]);
 
   private baseOptions(theme: ChartTheme, formatTick: (value: number) => string): ChartOptions {
     return {
       responsive: true,
       maintainAspectRatio: false,
-      // Hovering anywhere in a column reads that column: no pinpoint targets.
       interaction: { mode: 'index', intersect: false, axis: 'x' },
       plugins: {
         legend: { display: false },
@@ -672,19 +918,19 @@ export class DashboardContent implements OnInit {
           cornerRadius: 8,
           padding: 10,
           displayColors: false,
-          titleFont: { size: 12, weight: 'normal' },
-          bodyFont: { size: 13, weight: 'bold' },
+          titleFont: { size: 12, weight: 'normal', family: CHART_FONT },
+          bodyFont: { size: 13, weight: 'bold', family: CHART_FONT },
+          rtl: this.currentLanguage() === 'ar',
         },
       },
       scales: {
         y: {
           beginAtZero: true,
           border: { display: false },
-          // Solid hairline grid, one shade off the surface.
           grid: { color: theme.grid, drawTicks: false },
           ticks: {
             color: theme.tick,
-            font: { size: 11 },
+            font: { size: 11, family: CHART_FONT },
             padding: 8,
             maxTicksLimit: 5,
             callback: (value) => formatTick(Number(value)),
@@ -695,7 +941,7 @@ export class DashboardContent implements OnInit {
           grid: { display: false },
           ticks: {
             color: theme.tick,
-            font: { size: 11 },
+            font: { size: 11, family: CHART_FONT },
             padding: 8,
             autoSkip: true,
             maxTicksLimit: 8,
@@ -708,10 +954,12 @@ export class DashboardContent implements OnInit {
   }
 
   readonly usersChartOptions = computed<ChartOptions<'line'>>(() => {
-    const theme = this.chartTheme();
-    const options = this.baseOptions(theme, (v) => this.formatCompact(v)) as ChartOptions<'line'>;
+    const options = this.baseOptions(this.chartTheme(), (v) =>
+      this.formatCompact(v)
+    ) as ChartOptions<'line'>;
+    const label = this.t('totalUsersLabel');
     options.plugins!.tooltip!.callbacks = {
-      label: (ctx) => `${this.t('totalUsersLabel')}: ${this.formatNumber(Number(ctx.parsed.y))}`,
+      label: (ctx) => `${label}: ${this.formatNumber(Number(ctx.parsed.y))}`,
     };
     return options;
   });
@@ -719,7 +967,7 @@ export class DashboardContent implements OnInit {
   readonly usersChartData = computed<ChartData<'line'>>(() => {
     const theme = this.chartTheme();
     return {
-      labels: this.chartLabels(),
+      labels: this.usersSeries().map((point) => this.formatDate(point.date)),
       datasets: [
         {
           data: this.usersCumulative(),
@@ -733,7 +981,6 @@ export class DashboardContent implements OnInit {
           pointHoverRadius: 5,
           pointHitRadius: 14,
           pointBackgroundColor: theme.users,
-          // 2px surface ring keeps the hovered point legible over the fill.
           pointHoverBorderColor: theme.surface,
           pointHoverBorderWidth: 2,
           pointHoverBackgroundColor: theme.users,
@@ -742,45 +989,43 @@ export class DashboardContent implements OnInit {
     };
   });
 
-  /**
-   * Bars read well for a month; past ~31 points they collapse into noise, so
-   * long ranges render as a line instead.
-   */
-  readonly revenueChartType = computed<'bar' | 'line'>(() =>
-    this.revenueSeries().length > 31 ? 'line' : 'bar'
+  /** Bars read well for a month; past ~31 points they turn to noise, so long ranges draw a line. */
+  readonly metricChartType = computed<'bar' | 'line'>(() =>
+    this.activeSeries().length > 31 ? 'line' : 'bar'
   );
 
-  readonly revenueChartOptions = computed<ChartOptions<'bar' | 'line'>>(() => {
-    const theme = this.chartTheme();
-    const options = this.baseOptions(theme, (v) => this.formatCompact(v)) as ChartOptions<
-      'bar' | 'line'
-    >;
+  readonly metricChartOptions = computed<ChartOptions<'bar' | 'line'>>(() => {
+    const metric = this.activeMetric();
+    const options = this.baseOptions(this.chartTheme(), (v) => this.formatCompact(v)) as ChartOptions<'bar' | 'line'>;
+    const label = this.t(metric);
     options.plugins!.tooltip!.callbacks = {
-      label: (ctx) => `${this.t('revenue')}: ${this.formatCurrency(Number(ctx.parsed.y))}`,
+      label: (ctx) => `${label}: ${this.formatMetric(Number(ctx.parsed.y), metric)}`,
     };
     return options;
   });
 
-  readonly revenueChartData = computed<ChartData<'bar' | 'line'>>(() => {
+  readonly metricChartData = computed<ChartData<'bar' | 'line'>>(() => {
+    const color = this.metricColor();
     const theme = this.chartTheme();
-    const labels = this.revenueSeries().map((point) => this.formatDate(point.date));
-    const data = this.revenueSeries().map((point) => point.count);
-    const label = this.t('revenue');
+    const series = this.activeSeries();
+    const labels = series.map((point) => this.formatDate(point.date));
+    const data = series.map((point) => point.count);
+    const label = this.t(this.activeMetric());
 
-    if (this.revenueChartType() === 'line') {
+    if (this.metricChartType() === 'line') {
       const dataset: ChartDataset<'line'> = {
         type: 'line',
         data,
         label,
-        borderColor: theme.revenue,
-        backgroundColor: 'transparent',
+        borderColor: color,
+        backgroundColor: color + '1F',
         borderWidth: 2,
         tension: 0.32,
-        fill: false,
+        fill: true,
         pointRadius: 0,
         pointHoverRadius: 5,
         pointHitRadius: 14,
-        pointBackgroundColor: theme.revenue,
+        pointBackgroundColor: color,
         pointHoverBorderColor: theme.surface,
         pointHoverBorderWidth: 2,
       };
@@ -791,12 +1036,11 @@ export class DashboardContent implements OnInit {
       type: 'bar',
       data,
       label,
-      backgroundColor: theme.revenue,
+      backgroundColor: color,
+      hoverBackgroundColor: color + 'CC',
       borderWidth: 0,
-      // 4px rounded data-end, anchored to the baseline.
       borderRadius: 4,
       borderSkipped: 'bottom',
-      // Leaves a surface gap between adjacent bars instead of drawing borders.
       categoryPercentage: 0.78,
       barPercentage: 0.82,
       maxBarThickness: 28,
@@ -804,51 +1048,67 @@ export class DashboardContent implements OnInit {
     return { labels, datasets: [dataset] };
   });
 
-  /** Spoken summary so the canvas is not an unlabelled image. */
   private range(series: readonly TimeSeriesPointDto[]): string {
-    return `${this.formatDate(series[0].date)} – ${this.formatDate(
-      series[series.length - 1].date
-    )}`;
+    return `${this.formatDate(series[0].date)} – ${this.formatDate(series[series.length - 1].date)}`;
   }
 
   readonly usersChartAria = computed(() => {
     const series = this.usersSeries();
     if (!series.length) return this.t('chartSummaryUsers');
-    return `${this.t('chartSummaryUsers')}. ${this.range(series)}. ${this.t(
-      'newInRange'
-    )}: ${this.formatNumber(this.usersNewInRange())}. ${this.t('trend')}: ${this.usersTrend()}%.`;
+    return `${this.t('chartSummaryUsers')}. ${this.range(series)}. ${this.t('newInRange')}: ${this.formatNumber(
+      this.usersNewInRange()
+    )}. ${this.t('trend')}: ${this.usersTrend()}%.`;
   });
 
-  readonly revenueChartAria = computed(() => {
-    const series = this.revenueSeries();
-    if (!series.length) return this.t('chartSummaryRevenue');
-    return `${this.t('chartSummaryRevenue')}. ${this.range(series)}. ${this.t(
-      'totalInRange'
-    )}: ${this.formatCurrency(this.revenueTotal())}. ${this.t(
-      'dailyAverage'
-    )}: ${this.formatCurrency(this.revenueDailyAverage())}. ${this.t(
+  readonly metricChartAria = computed(() => {
+    const series = this.activeSeries();
+    const name = `${this.t('chartSummaryMetric')} ${this.t(this.activeMetric())}`;
+    if (!series.length) return name;
+    return `${name}. ${this.range(series)}. ${this.t('totalInRange')}: ${this.formatMetric(
+      this.metricTotal()
+    )}. ${this.t('dailyAverage')}: ${this.formatMetric(this.metricDailyAverage())}. ${this.t(
       'trend'
-    )}: ${this.revenueTrend()}%.`;
+    )}: ${this.metricTrend()}%.`;
   });
+
+  /** Saves the chart as a PNG on the card's own background, so it isn't transparent. */
+  downloadChart(which: 'users' | 'metric'): void {
+    const chart = (which === 'users' ? this.usersChart() : this.metricChart())?.chart;
+    if (!chart || !this.isBrowser) return;
+
+    const source = chart.canvas;
+    const canvas = document.createElement('canvas');
+    canvas.width = source.width;
+    canvas.height = source.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = this.chartTheme().surface;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(source, 0, 0);
+
+    const name = which === 'users' ? 'users' : this.activeMetric();
+    this.download(canvas.toDataURL('image/png'), `${name}-${this.selectedPeriod()}-${this.today()}.png`);
+  }
 
   // --------------------------------------------------------------- formatting
 
   formatNumber(value: number): string {
-    return new Intl.NumberFormat(this.numberLocale).format(value ?? 0);
+    return new Intl.NumberFormat(this.locale).format(value ?? 0);
   }
 
   formatCompact(value: number): string {
-    return new Intl.NumberFormat(this.numberLocale, {
+    return new Intl.NumberFormat(this.locale, {
       notation: 'compact',
       maximumFractionDigits: 1,
     }).format(value ?? 0);
   }
 
-  formatCurrency(value: number): string {
-    return new Intl.NumberFormat(this.numberLocale, {
+  formatCurrency(value: number, fractionDigits = 0): string {
+    return new Intl.NumberFormat(this.locale, {
       style: 'currency',
       currency: 'KWD',
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: fractionDigits,
     }).format(value ?? 0);
   }
 
@@ -856,30 +1116,24 @@ export class DashboardContent implements OnInit {
     const date = new Date(value);
     return Number.isNaN(date.getTime())
       ? value
-      : date.toLocaleDateString(this.dateLocale, { month: 'short', day: 'numeric' });
+      : date.toLocaleDateString(this.locale, { month: 'short', day: 'numeric' });
   }
 
-  readonly lastUpdatedLabel = computed(() => {
-    const at = this.lastUpdatedAt();
-    if (!at) return this.t('never');
-    return at.toLocaleTimeString(this.dateLocale, { hour: '2-digit', minute: '2-digit' });
-  });
-
-  getTimeAgo(date: string): string {
-    const past = new Date(date).getTime();
-    if (Number.isNaN(past)) return this.t('unknown');
-
-    const minutes = Math.floor((Date.now() - past) / 60000);
+  private timeAgo(past: number): string {
+    const minutes = Math.floor((this.now() - past) / 60000);
     if (minutes < 1) return this.t('justNow');
     if (minutes < 60) {
       return `${this.t('ago')} ${minutes} ${this.t(minutes === 1 ? 'minute' : 'minutes')}`;
     }
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) {
-      return `${this.t('ago')} ${hours} ${this.t(hours === 1 ? 'hour' : 'hours')}`;
-    }
+    if (hours < 24) return `${this.t('ago')} ${hours} ${this.t(hours === 1 ? 'hour' : 'hours')}`;
     const days = Math.floor(hours / 24);
     return `${this.t('ago')} ${days} ${this.t(days === 1 ? 'day' : 'days')}`;
+  }
+
+  getTimeAgo(date: string): string {
+    const past = new Date(date).getTime();
+    return Number.isNaN(past) ? this.t('unknown') : this.timeAgo(past);
   }
 
   getInitials(user: UserSummaryDto): string {
@@ -887,21 +1141,28 @@ export class DashboardContent implements OnInit {
     return source.slice(0, 2).toUpperCase();
   }
 
-  // Status carries an icon and a text label in the template; color is secondary.
+  /** A stable hue per user so avatars are easy to tell apart at a glance. */
+  avatarHue(user: UserSummaryDto): number {
+    const source = user.id || user.email || user.username || '';
+    let hash = 0;
+    for (let i = 0; i < source.length; i++) hash = (hash * 31 + source.charCodeAt(i)) % 360;
+    return hash;
+  }
+
   getOrderStatusBadgeClass(status: number): string {
     switch (status) {
       case 0:
-        return 'badge-warning';
+        return 'r-badge--warning';
       case 1:
-        return 'badge-info';
+        return 'r-badge--info';
       case 2:
-        return 'badge-primary';
+        return 'r-badge--primary';
       case 3:
-        return 'badge-success';
+        return 'r-badge--success';
       case 4:
-        return 'badge-error';
+        return 'r-badge--danger';
       default:
-        return 'badge-ghost';
+        return '';
     }
   }
 
@@ -930,23 +1191,23 @@ export class DashboardContent implements OnInit {
 
   // -------------------------------------------------------------------- export
 
-  /** Downloads the data currently on screen — no server round trip. */
+  /** Downloads the data currently on screen - no server round trip. */
   exportReport(): void {
     if (!this.isBrowser) return;
+    const s = this.summary();
 
     const rows: string[][] = [
       ['metric', 'date', 'value'],
-      ['total_users', '', String(this.totalUsers())],
-      ['total_orders', '', String(this.totalOrders())],
-      ['total_transactions', '', String(this.totalTransactions())],
-      ['total_sales', '', String(this.totalSales())],
-      ...this.usersSeries().map((p, i) => [
-        'users_cumulative',
-        p.date,
-        String(this.usersCumulative()[i]),
-      ]),
-      ...this.revenueSeries().map((p) => ['revenue', p.date, String(p.count)]),
+      ['total_users', '', String(s?.users.total ?? 0)],
+      ['total_orders', '', String(s?.orders.total ?? 0)],
+      ['total_transactions', '', String(s?.transactions.total ?? 0)],
+      ['total_sales', '', String(s?.sales.total ?? 0)],
+      ['total_visitors', '', String(s?.visitors?.total ?? 0)],
+      ...this.usersSeries().map((p, i) => ['users_cumulative', p.date, String(this.usersCumulative()[i])]),
     ];
+    for (const metric of this.metrics) {
+      for (const p of this.metricSeries[metric]() ?? []) rows.push([metric, p.date, String(p.count)]);
+    }
 
     const csv = rows
       .map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(','))
@@ -954,12 +1215,18 @@ export class DashboardContent implements OnInit {
 
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `dashboard-${this.selectedPeriod()}-${new Date()
-      .toISOString()
-      .slice(0, 10)}.csv`;
-    link.click();
+    this.download(url, `dashboard-${this.selectedPeriod()}-${this.today()}.csv`);
     URL.revokeObjectURL(url);
+  }
+
+  private download(href: string, filename: string): void {
+    const link = document.createElement('a');
+    link.href = href;
+    link.download = filename;
+    link.click();
+  }
+
+  private today(): string {
+    return new Date().toISOString().slice(0, 10);
   }
 }

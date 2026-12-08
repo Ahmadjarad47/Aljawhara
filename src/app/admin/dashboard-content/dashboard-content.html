@@ -1,142 +1,154 @@
-<div class="min-h-full bg-base-200/40 p-4 md:p-6 lg:p-8">
-  <!-- Reads the card surface so the chart palette matches the active theme -->
-  <span class="surface-probe" aria-hidden="true"></span>
+<!-- Full width on purpose: no max-width/mx-auto, so the page never leaves gutters on wide screens. -->
+<div class="page">
+  <!-- ================================================================== hero -->
+  <section class="hero enter-fade-up" aria-labelledby="hero-title">
+    <div class="hero__text">
+      <p class="hero__eyebrow">{{ t('heroEyebrow') }} · {{ todayLabel() }}</p>
+      <h1 id="hero-title">{{ greeting() }}</h1>
+      <p class="hero__lead">
+        {{ t('heroLead1') }}
+        <strong class="num">{{ heroStats().orders }}</strong>
+        {{ t('heroLead2') }}
+        <strong class="num">{{ heroStats().sales }}</strong>
+        {{ t('heroLead3') }}
+        <strong class="num">{{ heroStats().users }}</strong>
+        {{ t('heroLead4') }}
+      </p>
 
-  <div class="mx-auto flex max-w-[1600px] flex-col gap-6">
-    <!-- ================================================================ header -->
-    <header class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-      <div>
-        <h2 class="text-2xl font-bold tracking-tight text-base-content">
-          {{ t('dashboardOverview') }}
-        </h2>
-        <p class="mt-1 text-sm text-base-content/70">{{ t('welcomeMessage') }}</p>
-        <p class="mt-2 text-xs text-base-content/60" aria-live="polite">
-          {{ t('lastUpdated') }}: {{ lastUpdatedLabel() }}
-        </p>
-      </div>
+      <p class="hero__meta" aria-live="polite">
+        <span class="live-dot" [class.is-live]="autoRefreshMinutes() > 0" aria-hidden="true"></span>
+        <span [attr.title]="lastUpdatedExact()">{{ t('lastUpdated') }}: {{ lastUpdatedLabel() }}</span>
+        <span class="hidden md:inline">· {{ t('shortcutsHint') }}</span>
+      </p>
 
-      <div class="no-print flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          class="btn btn-sm btn-ghost gap-2"
-          (click)="exportReport()"
-          [disabled]="!hasRendered()"
-        >
-          <svg
-            class="h-4 w-4 stroke-current"
-            fill="none"
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"
-            />
-          </svg>
-          {{ t('exportReport') }}
-        </button>
-
-        <button
-          type="button"
-          class="btn btn-sm btn-primary gap-2"
-          (click)="refreshData()"
-          [disabled]="isBusy()"
-        >
+      <div class="hero__actions no-print">
+        <button type="button" class="r-btn r-btn--accent" (click)="refreshData()" [disabled]="isBusy()" title="R">
           @if (isBusy()) {
             <span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
           } @else {
-            <svg
-              class="h-4 w-4 stroke-current"
-              fill="none"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M4 4v5h5m11 11v-5h-5M20 9A8 8 0 006.3 5.3M4 15a8 8 0 0013.7 3.7"
-              />
+            <svg class="r-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12a9 9 0 019-9 9.75 9.75 0 016.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 01-9 9 9.75 9.75 0 01-6.74-2.74L3 16M8 16H3v5" />
             </svg>
           }
           {{ isBusy() ? t('refreshing') : t('refresh') }}
         </button>
-      </div>
-    </header>
 
-    <!-- ============================================================ KPI tiles -->
-    <section aria-labelledby="kpi-heading">
-      <h3 id="kpi-heading" class="visually-hidden">{{ t('dashboardOverview') }}</h3>
-
-      @if (summaryState() === 'error') {
-        <div class="panel flex flex-wrap items-center justify-between gap-3 p-4" role="alert">
-          <p class="text-sm font-medium text-base-content">{{ t('loadFailed') }}</p>
-          <button type="button" class="btn btn-sm btn-outline" (click)="loadSummary()">
-            {{ t('retry') }}
-          </button>
-        </div>
-      } @else if (summaryState() === 'loading' && !hasRendered()) {
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          @for (slot of kpiSkeletons; track slot) {
-            <div class="panel p-4" aria-hidden="true">
-              <div class="skeleton-block h-3 w-24"></div>
-              <div class="skeleton-block mt-3 h-8 w-32"></div>
-              <div class="skeleton-block mt-3 h-3 w-28"></div>
-            </div>
-          }
-          <p class="visually-hidden" role="status">{{ t('loading') }}</p>
-        </div>
-      } @else {
-        <div
-          class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
-          [class.is-stale]="summaryState() === 'loading'"
+        <button
+          type="button"
+          class="r-btn r-btn--hero-ghost"
+          (click)="exportReport()"
+          [disabled]="!hasRendered()"
+          title="E"
         >
-          @for (kpi of kpis(); track kpi.key) {
-            <a
-              [routerLink]="kpi.link"
-              class="panel kpi block p-4 pt-5"
-              [class]="'kpi-' + kpi.accent"
-            >
-              <span class="text-xs font-medium uppercase tracking-wide text-base-content/60">
-                {{ kpi.label }}
-              </span>
+          <svg class="r-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
+          </svg>
+          {{ t('exportReport') }}
+        </button>
 
-              <span class="metric mt-2 block text-3xl font-bold text-base-content">
-                {{ kpi.value }}
-              </span>
+        <button type="button" class="r-btn r-btn--hero-ghost" (click)="print()" title="P">
+          <svg class="r-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z" />
+          </svg>
+          {{ t('print') }}
+        </button>
 
-              <!--
-                Last month's own figure, stated plainly. The payload carries no
-                prior-month baseline, so there is no direction to show here and
-                no arrow or up/down color that would imply one.
-              -->
-              <span class="mt-2 block text-xs text-base-content/60">{{ kpi.sub }}</span>
-            </a>
-          }
+        <div class="dropdown dropdown-bottom">
+          <div tabindex="0" role="button" class="r-btn r-btn--hero-ghost" [class.is-on]="autoRefreshMinutes() > 0">
+            <svg class="r-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2" />
+            </svg>
+            {{ t('autoRefresh') }}:
+            @for (option of autoRefreshOptions; track option.minutes) {
+              @if (option.minutes === autoRefreshMinutes()) {
+                <span>{{ t(option.key) }}</span>
+              }
+            }
+          </div>
+          <ul tabindex="0" class="dropdown-content r-menu">
+            @for (option of autoRefreshOptions; track option.minutes) {
+              <li>
+                <button
+                  type="button"
+                  [class.is-active]="option.minutes === autoRefreshMinutes()"
+                  (click)="setAutoRefresh(option.minutes)"
+                >
+                  {{ t(option.key) }}
+                </button>
+              </li>
+            }
+          </ul>
         </div>
-      }
-    </section>
-
-    <!-- ====================================== one date range, scoping both charts -->
-    <div
-      class="panel no-print flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div>
-        <span id="period-label" class="text-sm font-semibold text-base-content">
-          {{ t('period') }}
-        </span>
-        <p class="text-xs text-base-content/60">{{ t('periodHint') }}</p>
       </div>
+    </div>
 
-      <!-- Native radios: single-select semantics and arrow-key navigation for free -->
-      <fieldset class="segmented">
+    <div class="hero__logo" aria-hidden="true">
+      <img src="/logo.png" alt="" />
+    </div>
+  </section>
+
+  <!-- ============================================================ KPI tiles -->
+  <section aria-labelledby="kpi-heading" class="enter-fade-up" style="animation-delay: 60ms">
+    <h2 id="kpi-heading" class="visually-hidden">{{ t('dashboardOverview') }}</h2>
+
+    @if (summaryState() === 'error') {
+      <div class="card notice" role="alert">
+        <p>{{ t('loadFailed') }}</p>
+        <button type="button" class="r-btn r-btn--sm" (click)="loadSummary()">{{ t('retry') }}</button>
+      </div>
+    } @else if (summaryState() === 'loading' && !hasRendered()) {
+      <div class="kpis">
+        @for (slot of kpiSkeletons; track slot) {
+          <div class="stat" aria-hidden="true">
+            <div class="skeleton-block h-4 w-24"></div>
+            <div class="skeleton-block mt-3 h-7 w-28"></div>
+            <div class="skeleton-block mt-2 h-3 w-32"></div>
+          </div>
+        }
+        <p class="visually-hidden" role="status">{{ t('loading') }}</p>
+      </div>
+    } @else {
+      <div class="kpis" [class.is-stale]="summaryState() === 'loading'">
+        @for (kpi of kpis(); track kpi.key) {
+          <a [routerLink]="kpi.link" class="stat" [class]="'tone-' + kpi.tone">
+            <span class="stat__top">
+              <span class="stat__label">{{ kpi.label }}</span>
+              <span class="stat__icon" aria-hidden="true">
+                <svg class="r-icon" viewBox="0 0 24 24"><path [attr.d]="kpi.icon" /></svg>
+              </span>
+            </span>
+            <span class="stat__value num">{{ kpi.value }}</span>
+            <span class="stat__hint">{{ kpi.sub }}</span>
+          </a>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- ========================================================= quick actions -->
+  <nav class="no-print enter-fade-up" style="animation-delay: 120ms" [attr.aria-label]="t('quickActions')">
+    <h2 class="section-title">{{ t('quickActions') }}</h2>
+    <div class="quick-actions">
+      @for (action of quickActions; track action.link) {
+        <a [routerLink]="action.link" class="quick-action">
+          <span class="quick-action__icon" aria-hidden="true">
+            <svg class="r-icon" viewBox="0 0 24 24"><path [attr.d]="action.icon" /></svg>
+          </span>
+          <span class="truncate">{{ t(action.key) }}</span>
+        </a>
+      }
+    </div>
+  </nav>
+
+  <!-- =============================================================== charts -->
+  <section class="enter-fade-up" style="animation-delay: 180ms" aria-labelledby="analytics-heading">
+    <div class="analytics-head">
+      <h2 id="analytics-heading" class="section-title">{{ t('analytics') }}</h2>
+
+      <fieldset class="segmented no-print">
         <legend class="visually-hidden">{{ t('period') }}</legend>
-        @for (period of displayPeriods; track period) {
-          <label class="segment">
+        @for (period of displayPeriods; track period; let i = $index) {
+          <label class="segment" [title]="t('period') + ' (' + (i + 1) + ')'">
             <input
               type="radio"
               name="dashboard-period"
@@ -151,352 +163,390 @@
       </fieldset>
     </div>
 
-    <!-- =============================================================== charts -->
-    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+    <div class="chart-grid">
       <!-- ---------------------------------------------------------- user growth -->
-      <section class="panel p-4 md:p-5" aria-labelledby="users-chart-heading">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 id="users-chart-heading" class="text-base font-semibold text-base-content">
-              <!-- One series: the heading names it, so no legend box is needed -->
-              <span
-                class="me-2 inline-block h-2.5 w-2.5 rounded-full align-middle"
-                [style.background-color]="usersColor()"
-                aria-hidden="true"
-              ></span>
+      <article class="card" [class.is-expanded]="usersExpanded()" aria-labelledby="users-chart-heading">
+        <header class="card__header">
+          <div class="min-w-0">
+            <h3 id="users-chart-heading" class="card__title">
+              <span class="series-dot" [style.background-color]="usersColor()" aria-hidden="true"></span>
               {{ t('userGrowthAnalytics') }}
             </h3>
-            <p class="mt-0.5 text-xs text-base-content/60">{{ t('trackUserRegistration') }}</p>
+            <p class="card__subtitle">{{ t('trackUserRegistration') }}</p>
           </div>
 
-          <button
-            type="button"
-            class="no-print btn btn-sm btn-ghost"
-            [attr.aria-expanded]="showUsersTable()"
-            aria-controls="users-table"
-            (click)="showUsersTable.set(!showUsersTable())"
-          >
-            {{ showUsersTable() ? t('hideTable') : t('showTable') }}
-          </button>
-        </div>
-
-        @if (usersChartState() === 'error') {
-          <div class="mt-4 flex flex-col items-center gap-3 py-12" role="alert">
-            <p class="text-sm text-base-content/70">{{ t('loadFailed') }}</p>
-            <button type="button" class="btn btn-sm btn-outline" (click)="loadCharts()">
-              {{ t('retry') }}
+          <div class="card__tools no-print">
+            <button
+              type="button"
+              class="r-btn r-btn--ghost r-btn--sm"
+              [attr.aria-expanded]="showUsersTable()"
+              aria-controls="users-table"
+              (click)="showUsersTable.set(!showUsersTable())"
+            >
+              {{ showUsersTable() ? t('hideTable') : t('showTable') }}
+            </button>
+            <button
+              type="button"
+              class="r-btn r-btn--ghost r-btn--sm r-btn--icon"
+              [attr.title]="t('downloadPng')"
+              [attr.aria-label]="t('downloadPng')"
+              [disabled]="!usersSeries().length"
+              (click)="downloadChart('users')"
+            >
+              <svg class="r-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2zM9 11a2 2 0 100-4 2 2 0 000 4zM21 15l-3.09-3.09a2 2 0 00-2.82 0L6 21" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="r-btn r-btn--ghost r-btn--sm r-btn--icon hidden xl:inline-flex"
+              [attr.title]="usersExpanded() ? t('collapse') : t('expand')"
+              [attr.aria-label]="usersExpanded() ? t('collapse') : t('expand')"
+              [attr.aria-pressed]="usersExpanded()"
+              (click)="usersExpanded.set(!usersExpanded())"
+            >
+              <svg class="r-icon" viewBox="0 0 24 24" aria-hidden="true">
+                @if (usersExpanded()) {
+                  <path d="M8 3v3a2 2 0 01-2 2H3M21 8h-3a2 2 0 01-2-2V3M3 16h3a2 2 0 012 2v3M16 21v-3a2 2 0 012-2h3" />
+                } @else {
+                  <path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3" />
+                }
+              </svg>
             </button>
           </div>
-        } @else if (usersChartState() === 'loading' && !hasRendered()) {
-          <div class="chart-frame mt-4">
-            <div class="skeleton-block h-full w-full" aria-hidden="true"></div>
-          </div>
-          <p class="visually-hidden" role="status">{{ t('loading') }}</p>
-        } @else if (!usersSeries().length) {
-          <div class="chart-frame mt-4 flex items-center justify-center">
-            <p class="text-sm text-base-content/60">{{ t('noRecentUsers') }}</p>
-          </div>
-        } @else {
-          <div
-            class="chart-frame mt-4"
-            [class.is-stale]="usersChartState() === 'loading'"
-          >
-            <canvas
-              baseChart
-              role="img"
-              [attr.aria-label]="usersChartAria()"
-              [type]="'line'"
-              [data]="usersChartData()"
-              [options]="usersChartOptions()"
-            ></canvas>
-          </div>
+        </header>
 
-          <dl class="mt-3 flex items-center justify-between gap-4 border-t border-base-300 pt-3">
-            <div>
-              <dt class="text-xs text-base-content/60">{{ t('newInRange') }}</dt>
-              <dd class="tabular text-sm font-semibold text-base-content">
-                {{ formatNumber(usersNewInRange()) }}
-              </dd>
+        <div class="card__body">
+          @if (usersChartState() === 'error') {
+            <div class="chart-frame empty" role="alert">
+              <p>{{ t('loadFailed') }}</p>
+              <button type="button" class="r-btn r-btn--sm" (click)="loadUsersChart()">{{ t('retry') }}</button>
             </div>
-            <div class="text-end">
-              <dt class="text-xs text-base-content/60">
-                {{ t('trend') }}
-                <span class="text-base-content/50">· {{ t('trendHint') }}</span>
-              </dt>
-              <dd
-                class="tabular text-sm font-semibold"
-                [class.text-success]="usersTrend() > 0"
-                [class.text-error]="usersTrend() < 0"
-                [class.text-base-content]="usersTrend() === 0"
-              >
-                <span class="visually-hidden">{{ deltaLabel(usersTrend()) }}</span>
-                {{ usersTrend() > 0 ? '+' : '' }}{{ usersTrend() }}%
-              </dd>
+          } @else if (usersChartState() === 'loading' && !usersSeries().length) {
+            <div class="chart-frame"><div class="skeleton-block h-full w-full" aria-hidden="true"></div></div>
+            <p class="visually-hidden" role="status">{{ t('loading') }}</p>
+          } @else if (!usersSeries().length) {
+            <div class="chart-frame empty"><p>{{ t('noData') }}</p></div>
+          } @else {
+            <div class="chart-frame" [class.is-stale]="usersChartState() === 'loading'">
+              <canvas
+                baseChart
+                #usersChart
+                role="img"
+                [attr.aria-label]="usersChartAria()"
+                [type]="'line'"
+                [data]="usersChartData()"
+                [options]="usersChartOptions()"
+              ></canvas>
             </div>
-          </dl>
 
-          @if (showUsersTable()) {
-            <div id="users-table" class="table-view mt-3 border-t border-base-300 pt-3">
-              <table class="table table-xs">
-                <caption class="visually-hidden">
-                  {{ t('userGrowthAnalytics') }}
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{{ t('date') }}</th>
-                    <th scope="col" class="text-end">{{ t('totalUsersLabel') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of usersTableRows(); track $index) {
+            <dl class="meta-strip meta-strip--2">
+              <div>
+                <dt>{{ t('newInRange') }}</dt>
+                <dd class="num">{{ formatNumber(usersNewInRange()) }}</dd>
+              </div>
+              <div>
+                <dt>{{ t('trend') }} <span class="meta-hint">· {{ t('trendHint') }}</span></dt>
+                <dd class="num" [class.is-up]="usersTrend() > 0" [class.is-down]="usersTrend() < 0">
+                  <span class="visually-hidden">{{ deltaLabel(usersTrend()) }}</span>
+                  {{ usersTrend() > 0 ? '▲ +' : usersTrend() < 0 ? '▼ ' : '' }}{{ usersTrend() }}%
+                </dd>
+              </div>
+            </dl>
+
+            @if (showUsersTable()) {
+              <div id="users-table" class="table-view">
+                <table class="r-table">
+                  <caption class="visually-hidden">{{ t('userGrowthAnalytics') }}</caption>
+                  <thead>
                     <tr>
-                      <th scope="row" class="font-normal">{{ row.date }}</th>
-                      <td class="tabular text-end">{{ row.value }}</td>
+                      <th scope="col">{{ t('date') }}</th>
+                      <th scope="col" class="text-end">{{ t('totalUsersLabel') }}</th>
                     </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    @for (row of usersTableRows(); track $index) {
+                      <tr>
+                        <th scope="row">{{ row.date }}</th>
+                        <td class="num text-end">{{ row.value }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
           }
-        }
-      </section>
+        </div>
+      </article>
 
-      <!-- -------------------------------------------------------------- revenue -->
-      <section class="panel p-4 md:p-5" aria-labelledby="revenue-chart-heading">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 id="revenue-chart-heading" class="text-base font-semibold text-base-content">
-              <span
-                class="me-2 inline-block h-2.5 w-2.5 rounded-full align-middle"
-                [style.background-color]="revenueColor()"
-                aria-hidden="true"
-              ></span>
-              {{ t('revenueAnalytics') }}
+      <!-- ------------------------------------------------------- performance -->
+      <article class="card" [class.is-expanded]="metricExpanded()" aria-labelledby="metric-chart-heading">
+        <header class="card__header">
+          <div class="min-w-0">
+            <h3 id="metric-chart-heading" class="card__title">
+              <span class="series-dot" [style.background-color]="metricColor()" aria-hidden="true"></span>
+              {{ t('performance') }}
             </h3>
-            <p class="mt-0.5 text-xs text-base-content/60">{{ t('transactionRevenue') }}</p>
+            <p class="card__subtitle">{{ t('performanceHint') }}</p>
           </div>
 
-          <button
-            type="button"
-            class="no-print btn btn-sm btn-ghost"
-            [attr.aria-expanded]="showRevenueTable()"
-            aria-controls="revenue-table"
-            (click)="showRevenueTable.set(!showRevenueTable())"
-          >
-            {{ showRevenueTable() ? t('hideTable') : t('showTable') }}
-          </button>
-        </div>
-
-        @if (revenueChartState() === 'error') {
-          <div class="mt-4 flex flex-col items-center gap-3 py-12" role="alert">
-            <p class="text-sm text-base-content/70">{{ t('loadFailed') }}</p>
-            <button type="button" class="btn btn-sm btn-outline" (click)="loadCharts()">
-              {{ t('retry') }}
+          <div class="card__tools no-print">
+            <button
+              type="button"
+              class="r-btn r-btn--ghost r-btn--sm"
+              [attr.aria-expanded]="showMetricTable()"
+              aria-controls="metric-table"
+              (click)="showMetricTable.set(!showMetricTable())"
+            >
+              {{ showMetricTable() ? t('hideTable') : t('showTable') }}
+            </button>
+            <button
+              type="button"
+              class="r-btn r-btn--ghost r-btn--sm r-btn--icon"
+              [attr.title]="t('downloadPng')"
+              [attr.aria-label]="t('downloadPng')"
+              [disabled]="!activeSeries().length"
+              (click)="downloadChart('metric')"
+            >
+              <svg class="r-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2zM9 11a2 2 0 100-4 2 2 0 000 4zM21 15l-3.09-3.09a2 2 0 00-2.82 0L6 21" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="r-btn r-btn--ghost r-btn--sm r-btn--icon hidden xl:inline-flex"
+              [attr.title]="metricExpanded() ? t('collapse') : t('expand')"
+              [attr.aria-label]="metricExpanded() ? t('collapse') : t('expand')"
+              [attr.aria-pressed]="metricExpanded()"
+              (click)="metricExpanded.set(!metricExpanded())"
+            >
+              <svg class="r-icon" viewBox="0 0 24 24" aria-hidden="true">
+                @if (metricExpanded()) {
+                  <path d="M8 3v3a2 2 0 01-2 2H3M21 8h-3a2 2 0 01-2-2V3M3 16h3a2 2 0 012 2v3M16 21v-3a2 2 0 012-2h3" />
+                } @else {
+                  <path d="M8 3H5a2 2 0 00-2 2v3M21 8V5a2 2 0 00-2-2h-3M3 16v3a2 2 0 002 2h3M16 21h3a2 2 0 002-2v-3" />
+                }
+              </svg>
             </button>
           </div>
-        } @else if (revenueChartState() === 'loading' && !hasRendered()) {
-          <div class="chart-frame mt-4">
-            <div class="skeleton-block h-full w-full" aria-hidden="true"></div>
-          </div>
-          <p class="visually-hidden" role="status">{{ t('loading') }}</p>
-        } @else if (!revenueSeries().length) {
-          <div class="chart-frame mt-4 flex items-center justify-center">
-            <p class="text-sm text-base-content/60">{{ t('noRecentOrders') }}</p>
-          </div>
-        } @else {
-          <div
-            class="chart-frame mt-4"
-            [class.is-stale]="revenueChartState() === 'loading'"
-          >
-            <canvas
-              baseChart
-              role="img"
-              [attr.aria-label]="revenueChartAria()"
-              [type]="revenueChartType()"
-              [data]="revenueChartData()"
-              [options]="revenueChartOptions()"
-            ></canvas>
-          </div>
+        </header>
 
-          <dl class="mt-3 grid grid-cols-3 gap-3 border-t border-base-300 pt-3">
-            <div>
-              <dt class="text-xs text-base-content/60">{{ t('totalInRange') }}</dt>
-              <dd class="tabular text-sm font-semibold text-base-content">
-                {{ formatCurrency(revenueTotal()) }}
-              </dd>
-            </div>
-            <div>
-              <dt class="text-xs text-base-content/60">{{ t('dailyAverage') }}</dt>
-              <dd class="tabular text-sm font-semibold text-base-content">
-                {{ formatCurrency(revenueDailyAverage()) }}
-              </dd>
-            </div>
-            <div class="text-end">
-              <dt class="text-xs text-base-content/60">
-                {{ t('trend') }}
-                <span class="text-base-content/50">· {{ t('trendHint') }}</span>
-              </dt>
-              <dd
-                class="tabular text-sm font-semibold"
-                [class.text-success]="revenueTrend() > 0"
-                [class.text-error]="revenueTrend() < 0"
-                [class.text-base-content]="revenueTrend() === 0"
+        <div class="card__body">
+          <div class="tabs no-print" role="tablist" [attr.aria-label]="t('performanceHint')">
+            @for (metric of metrics; track metric) {
+              <button
+                type="button"
+                role="tab"
+                class="tab-btn"
+                [class.is-active]="activeMetric() === metric"
+                [attr.aria-selected]="activeMetric() === metric"
+                (click)="onMetricChange(metric)"
               >
-                <span class="visually-hidden">{{ deltaLabel(revenueTrend()) }}</span>
-                {{ revenueTrend() > 0 ? '+' : '' }}{{ revenueTrend() }}%
-              </dd>
-            </div>
-          </dl>
+                {{ t(metric) }}
+              </button>
+            }
+          </div>
 
-          @if (showRevenueTable()) {
-            <div id="revenue-table" class="table-view mt-3 border-t border-base-300 pt-3">
-              <table class="table table-xs">
-                <caption class="visually-hidden">
-                  {{ t('revenueAnalytics') }}
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{{ t('date') }}</th>
-                    <th scope="col" class="text-end">{{ t('revenue') }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of revenueTableRows(); track $index) {
-                    <tr>
-                      <th scope="row" class="font-normal">{{ row.date }}</th>
-                      <td class="tabular text-end">{{ row.value }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+          @if (metricState() === 'error') {
+            <div class="chart-frame empty" role="alert">
+              <p>{{ t('loadFailed') }}</p>
+              <button type="button" class="r-btn r-btn--sm" (click)="loadMetric(activeMetric())">{{ t('retry') }}</button>
             </div>
+          } @else if (!activeSeriesLoaded()) {
+            <div class="chart-frame"><div class="skeleton-block h-full w-full" aria-hidden="true"></div></div>
+            <p class="visually-hidden" role="status">{{ t('loading') }}</p>
+          } @else if (!activeSeries().length) {
+            <div class="chart-frame empty"><p>{{ t('noData') }}</p></div>
+          } @else {
+            <div class="chart-frame" [class.is-stale]="metricState() === 'loading'">
+              <canvas
+                baseChart
+                #metricChart
+                role="img"
+                [attr.aria-label]="metricChartAria()"
+                [type]="metricChartType()"
+                [data]="metricChartData()"
+                [options]="metricChartOptions()"
+              ></canvas>
+            </div>
+
+            <dl class="meta-strip meta-strip--4">
+              <div>
+                <dt>{{ t('totalInRange') }}</dt>
+                <dd class="num">{{ formatMetric(metricTotal()) }}</dd>
+              </div>
+              <div>
+                <dt>{{ t('dailyAverage') }}</dt>
+                <dd class="num">{{ formatMetric(metricDailyAverage()) }}</dd>
+              </div>
+              <div>
+                <dt>{{ t('peak') }}</dt>
+                <dd class="num">
+                  @if (metricPeak(); as peak) {
+                    {{ formatMetric(peak.count) }}
+                    <span class="meta-hint">· {{ formatDate(peak.date) }}</span>
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>{{ t('trend') }} <span class="meta-hint">· {{ t('trendHint') }}</span></dt>
+                <dd class="num" [class.is-up]="metricTrend() > 0" [class.is-down]="metricTrend() < 0">
+                  <span class="visually-hidden">{{ deltaLabel(metricTrend()) }}</span>
+                  {{ metricTrend() > 0 ? '▲ +' : metricTrend() < 0 ? '▼ ' : '' }}{{ metricTrend() }}%
+                </dd>
+              </div>
+            </dl>
+
+            @if (showMetricTable()) {
+              <div id="metric-table" class="table-view">
+                <table class="r-table">
+                  <caption class="visually-hidden">{{ t(activeMetric()) }}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ t('date') }}</th>
+                      <th scope="col" class="text-end">{{ t(activeMetric()) }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of metricTableRows(); track $index) {
+                      <tr>
+                        <th scope="row">{{ row.date }}</th>
+                        <td class="num text-end">{{ row.value }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
           }
-        }
-      </section>
+        </div>
+      </article>
     </div>
+  </section>
 
-    <!-- ============================================================= activity -->
-    <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      <!-- ------------------------------------------------------- recent users -->
-      <section class="panel flex flex-col p-4 md:p-5" aria-labelledby="recent-users-heading">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <h3 id="recent-users-heading" class="text-base font-semibold text-base-content">
-              {{ t('recentRegistrations') }}
-            </h3>
-            <p class="mt-0.5 text-xs text-base-content/60">{{ t('latestUserSignups') }}</p>
-          </div>
-          <a routerLink="/admin/user-management" class="no-print btn btn-sm btn-ghost">
-            {{ t('viewAll') }}
-          </a>
-        </div>
+  <!-- ============================================================= activity -->
+  <section class="enter-fade-up" style="animation-delay: 240ms" aria-labelledby="activity-heading">
+    <h2 id="activity-heading" class="section-title">{{ t('activity') }}</h2>
 
-        @if (recentUsersState() === 'error') {
-          <div class="flex flex-col items-center gap-3 py-10" role="alert">
-            <p class="text-sm text-base-content/70">{{ t('loadFailed') }}</p>
-            <button type="button" class="btn btn-sm btn-outline" (click)="loadRecentUsers()">
-              {{ t('retry') }}
-            </button>
-          </div>
-        } @else if (recentUsersState() === 'loading' && !hasRendered()) {
-          <div class="mt-3 flex flex-col gap-2" aria-hidden="true">
-            @for (slot of rowSkeletons; track slot) {
-              <div class="skeleton-block h-14 w-full"></div>
-            }
-          </div>
-        } @else if (!lastUsers().length) {
-          <p class="py-10 text-center text-sm text-base-content/60">{{ t('noRecentUsers') }}</p>
-        } @else {
-          <ul class="mt-3 flex flex-col gap-1" [class.is-stale]="recentUsersState() === 'loading'">
-            @for (user of lastUsers(); track user.id) {
-              <li class="row-item flex items-center gap-3 p-2.5">
-                <span
-                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-base-300 text-xs font-bold text-base-content"
-                  aria-hidden="true"
-                >
-                  {{ getInitials(user) }}
-                </span>
-
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-sm font-medium text-base-content">
-                    {{ user.username || user.email || t('unknownUser') }}
-                  </span>
-                  <span class="block text-xs text-base-content/60">
-                    {{ getTimeAgo(user.createdAt) }}
-                  </span>
-                </span>
-
-                <span
-                  class="badge badge-sm shrink-0"
-                  [class.badge-success]="user.emailConfirmed"
-                  [class.badge-warning]="!user.emailConfirmed"
-                >
-                  {{ user.emailConfirmed ? t('verified') : t('pending') }}
-                </span>
-              </li>
-            }
-          </ul>
-        }
-      </section>
-
-      <!-- ------------------------------------------------------ recent orders -->
-      <section class="panel flex flex-col p-4 md:p-5" aria-labelledby="recent-orders-heading">
-        <div class="flex items-start justify-between gap-3">
-          <div>
-            <h3 id="recent-orders-heading" class="text-base font-semibold text-base-content">
+    <div class="chart-grid">
+      <!-- ------------------------------------------------------- recent orders -->
+      <article class="card" aria-labelledby="recent-orders-heading">
+        <header class="card__header">
+          <div class="min-w-0">
+            <h3 id="recent-orders-heading" class="card__title">
+              <svg class="r-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0" />
+              </svg>
               {{ t('recentOrder') }}
             </h3>
-            <p class="mt-0.5 text-xs text-base-content/60">{{ t('latestJobOpportunities') }}</p>
+            <p class="card__subtitle">{{ t('latestOrders') }}</p>
           </div>
-          <a routerLink="/admin/order" class="no-print btn btn-sm btn-ghost">
-            {{ t('viewAll') }}
-          </a>
+          <a routerLink="/admin/order" class="r-btn r-btn--sm no-print">{{ t('viewAll') }}</a>
+        </header>
+
+        <div class="card__body">
+          @if (recentOrdersState() === 'error') {
+            <div class="empty" role="alert">
+              <p>{{ t('loadFailed') }}</p>
+              <button type="button" class="r-btn r-btn--sm" (click)="loadRecentOrders()">{{ t('retry') }}</button>
+            </div>
+          } @else if (recentOrdersState() === 'loading' && !lastOrders().length) {
+            <div class="flex flex-col gap-2" aria-hidden="true">
+              @for (slot of rowSkeletons; track slot) {
+                <div class="skeleton-block h-14 w-full"></div>
+              }
+            </div>
+          } @else if (!lastOrders().length) {
+            <div class="empty"><p>{{ t('noRecentOrders') }}</p></div>
+          } @else {
+            <ul class="rows" [class.is-stale]="recentOrdersState() === 'loading'">
+              @for (order of lastOrders(); track order.id) {
+                <li>
+                  <a routerLink="/admin/order" class="row-item">
+                    <span class="row-icon" aria-hidden="true">
+                      <svg class="r-icon" viewBox="0 0 24 24">
+                        <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0" />
+                      </svg>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="row-title">{{ t('order') }} #{{ order.orderNumber }}</span>
+                      <span class="row-sub">
+                        {{ order.customerName || t('unknownUser') }} · {{ order.itemCount }} {{ t('items') }} ·
+                        {{ getTimeAgo(order.createdAt) }}
+                      </span>
+                    </span>
+                    <span class="row-amount num">{{ formatCurrency(order.total, 3) }}</span>
+                    <span class="r-badge r-badge--dot" [class]="getOrderStatusBadgeClass(order.status)">
+                      {{ getOrderStatusText(order.status) }}
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
         </div>
+      </article>
 
-        @if (recentOrdersState() === 'error') {
-          <div class="flex flex-col items-center gap-3 py-10" role="alert">
-            <p class="text-sm text-base-content/70">{{ t('loadFailed') }}</p>
-            <button type="button" class="btn btn-sm btn-outline" (click)="loadRecentOrders()">
-              {{ t('retry') }}
-            </button>
+      <!-- ------------------------------------------------------- recent users -->
+      <article class="card" aria-labelledby="recent-users-heading">
+        <header class="card__header">
+          <div class="min-w-0">
+            <h3 id="recent-users-heading" class="card__title">
+              <svg class="r-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M5 7a4 4 0 108 0 4 4 0 10-8 0M22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
+              </svg>
+              {{ t('recentRegistrations') }}
+            </h3>
+            <p class="card__subtitle">{{ t('latestUserSignups') }}</p>
           </div>
-        } @else if (recentOrdersState() === 'loading' && !hasRendered()) {
-          <div class="mt-3 flex flex-col gap-2" aria-hidden="true">
-            @for (slot of rowSkeletons; track slot) {
-              <div class="skeleton-block h-14 w-full"></div>
-            }
-          </div>
-        } @else if (!lastOrders().length) {
-          <p class="py-10 text-center text-sm text-base-content/60">{{ t('noRecentOrders') }}</p>
-        } @else {
-          <ul class="mt-3 flex flex-col gap-1" [class.is-stale]="recentOrdersState() === 'loading'">
-            @for (order of lastOrders(); track order.id) {
-              <li class="row-item flex items-center gap-3 p-2.5">
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-sm font-medium text-base-content">
-                    {{ t('order') }} #{{ order.orderNumber }}
-                  </span>
-                  <span class="block truncate text-xs text-base-content/60">
-                    {{ order.customerName || t('unknownUser') }} · {{ order.itemCount }}
-                    {{ t('items') }}
-                  </span>
-                </span>
+          <a routerLink="/admin/user-management" class="r-btn r-btn--sm no-print">{{ t('viewAll') }}</a>
+        </header>
 
-                <span class="tabular shrink-0 text-sm font-semibold text-base-content">
-                  {{ formatCurrency(order.total) }}
-                </span>
-
-                <span
-                  class="shrink-0 badge badge-sm"
-                  [class]="getOrderStatusBadgeClass(order.status)"
-                >
-                  {{ getOrderStatusText(order.status) }}
-                </span>
-              </li>
-            }
-          </ul>
-        }
-      </section>
+        <div class="card__body">
+          @if (recentUsersState() === 'error') {
+            <div class="empty" role="alert">
+              <p>{{ t('loadFailed') }}</p>
+              <button type="button" class="r-btn r-btn--sm" (click)="loadRecentUsers()">{{ t('retry') }}</button>
+            </div>
+          } @else if (recentUsersState() === 'loading' && !lastUsers().length) {
+            <div class="flex flex-col gap-2" aria-hidden="true">
+              @for (slot of rowSkeletons; track slot) {
+                <div class="skeleton-block h-14 w-full"></div>
+              }
+            </div>
+          } @else if (!lastUsers().length) {
+            <div class="empty"><p>{{ t('noRecentUsers') }}</p></div>
+          } @else {
+            <ul class="rows" [class.is-stale]="recentUsersState() === 'loading'">
+              @for (user of lastUsers(); track user.id) {
+                <li>
+                  <a routerLink="/admin/user-management" class="row-item">
+                    <span class="avatar-chip" [style.--hue]="avatarHue(user)" aria-hidden="true">
+                      {{ getInitials(user) }}
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="row-title">{{ user.username || user.email || t('unknownUser') }}</span>
+                      <span class="row-sub">
+                        @if (user.username && user.email) {
+                          {{ user.email }} ·
+                        }
+                        {{ getTimeAgo(user.createdAt) }}
+                      </span>
+                    </span>
+                    <span
+                      class="r-badge r-badge--dot"
+                      [class.r-badge--success]="user.emailConfirmed"
+                      [class.r-badge--warning]="!user.emailConfirmed"
+                    >
+                      {{ user.emailConfirmed ? t('verified') : t('pending') }}
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </article>
     </div>
-  </div>
+  </section>
 </div>

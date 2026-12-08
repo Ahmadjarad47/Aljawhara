@@ -1,0 +1,122 @@
+/* ===========================================================================
+   Raad UI for the admin area.
+
+   Tokens come verbatim from the raad-ui skill (tokens.css) but are scoped to
+   the admin shell (`.raad`) instead of :root, so the storefront keeps its own
+   look. Each block also maps DaisyUI's colour variables onto the Raad tokens,
+   which is what re-skins every DaisyUI-based admin page (products, orders...)
+   without touching their templates.
+   =========================================================================== */
+
+.raad {
+  --forest-950: #002623; --forest-900: #033530; --forest-800: #054239; --forest-600: #2c6a5f;
+  --forest-500: #428177; --forest-200: #b9d3cd; --forest-100: #e1edea; --forest-50: #f0f6f4;
+  --wheat-800: #7d6c4c; --wheat-700: #988561; --wheat-500: #b9a779; --wheat-300: #d8ccab;
+  --wheat-100: #edebe0; --wheat-50: #f7f6f1;
+  --umber-900: #260f14; --umber-700: #4a151e; --umber-500: #6b1f2a; --umber-100: #f4e3e5;
+  --charcoal-900: #161616; --charcoal-700: #3d3a3b;
+
+  --bg: #f5f4ef; --surface: #ffffff; --surface-2: #faf9f5; --surface-sunken: #efede4;
+  --line: #e4e0d3; --line-strong: #d2ccb9;
+  --text: #1c1f1e; --text-muted: #5f6662; --text-subtle: #8a8f8b;
+
+  --primary: var(--forest-800); --primary-hover: var(--forest-900);
+  --primary-soft: var(--forest-100); --primary-contrast: #ffffff;
+  --accent: var(--wheat-500); --accent-strong: var(--wheat-700); --accent-soft: var(--wheat-100);
+
+  --success: #2f7a5c; --success-soft: #e2f1ea;
+  --warning: #a8741a; --warning-soft: #f8eed8;
+  --danger: #9b2c3a;  --danger-soft: var(--umber-100);
+  --info: #33658a;    --info-soft: #e3edf5;
+
+  --sidebar-bg: var(--forest-950); --sidebar-text: #c9d8d4; --sidebar-active: rgba(185,167,121,.16);
+
+  --radius-sm: 8px; --radius: 12px; --radius-lg: 18px; --radius-xl: 24px;
+  --shadow-xs: 0 1px 2px rgba(0,38,35,.06);
+  --shadow-sm: 0 1px 3px rgba(0,38,35,.07), 0 1px 2px rgba(0,38,35,.04);
+  --shadow: 0 6px 18px -6px rgba(0,38,35,.14), 0 2px 6px rgba(0,38,35,.05);
+  --shadow-lg: 0 24px 48px -16px rgba(0,38,35,.28);
+
+  --font: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  --ease: cubic-bezier(.22,1,.36,1);
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80' fill='none' stroke='white' stroke-width='1.2'%3E%3Cpath d='M40 4 L52 28 L76 40 L52 52 L40 76 L28 52 L4 40 L28 28 Z'/%3E%3Crect x='22' y='22' width='36' height='36' transform='rotate(45 40 40)'/%3E%3Ccircle cx='40' cy='40' r='6'/%3E%3Cpath d='M0 0 L12 12 M80 0 L68 12 M0 80 L12 68 M80 80 L68 68'/%3E%3C/svg%3E");
+  color-scheme: light;
+
+  /* --- DaisyUI mapped onto Raad (light) --- */
+  --color-base-100: var(--surface);
+  --color-base-200: var(--bg);
+  --color-base-300: var(--line);
+  --color-base-content: var(--text);
+  --color-primary: var(--primary);
+  --color-primary-content: var(--primary-contrast);
+  --color-secondary: var(--accent);
+  --color-secondary-content: var(--forest-950);
+  --color-accent: var(--accent);
+  --color-accent-content: var(--forest-950);
+  --color-neutral: var(--forest-950);
+  --color-neutral-content: #ffffff;
+  --color-info: var(--info);
+  --color-info-content: #ffffff;
+  --color-success: var(--success);
+  --color-success-content: #ffffff;
+  --color-warning: var(--warning);
+  --color-warning-content: #ffffff;
+  --color-error: var(--danger);
+  --color-error-content: #ffffff;
+  --radius-selector: 999px;
+  --radius-field: 10px;
+  --radius-box: 18px;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.6;
+  background-color: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+
+.raad[data-theme='raad-dark'] {
+  --bg: #0b1514; --surface: #111e1c; --surface-2: #142321; --surface-sunken: #0e1a18;
+  --line: #22332f; --line-strong: #2f4540;
+  --text: #e8ece9; --text-muted: #a3b0ab; --text-subtle: #75837e;
+  --primary: #5a9b8f; --primary-hover: #6fb0a4; --primary-soft: rgba(90,155,143,.16); --primary-contrast: #04211e;
+  --accent: #c9b98c; --accent-strong: #d8ccab; --accent-soft: rgba(185,167,121,.14);
+  --success: #5cb38e; --success-soft: rgba(92,179,142,.14);
+  --warning: #d9a24a; --warning-soft: rgba(217,162,74,.14);
+  --danger: #e07a86;  --danger-soft: rgba(224,122,134,.14);
+  --info: #79a9cf;    --info-soft: rgba(121,169,207,.14);
+  --sidebar-bg: #061412;
+  --shadow-xs: 0 1px 2px rgba(0,0,0,.3);
+  --shadow: 0 6px 18px -6px rgba(0,0,0,.5);
+  --shadow-lg: 0 24px 48px -16px rgba(0,0,0,.6);
+  color-scheme: dark;
+
+  --color-base-300: var(--line);
+  --color-info-content: #04211e;
+  --color-success-content: #04211e;
+  --color-warning-content: #04211e;
+  --color-error-content: #04211e;
+}
+
+
+/* Numbers line up in tables and KPI values. */
+.raad .num { font-variant-numeric: tabular-nums; }
+
+/* Focus = primary ring, everywhere in the admin. */
+.raad :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@keyframes raad-fade-up { 0% { opacity: 0; transform: translateY(10px); } }
+.raad .enter-fade-up { animation: raad-fade-up .45s var(--ease) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .raad .enter-fade-up { animation: none; }
+}

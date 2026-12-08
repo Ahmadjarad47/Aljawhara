@@ -1,45 +1,523 @@
-/* Active Router Link Styles */
-.menu li a.active {
-  background-color:#0095ff;
-  color: #ffffff;
-  border-left: 3px solid hsl(var(--p));
+/* Admin shell in the Raad style. Tokens live in ../raad-admin.css (scoped to .raad). */
+
+:host {
+  display: block;
+}
+
+/* The admin always fills the whole viewport width; no page centring gutter. */
+.admin-shell {
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--bg);
+}
+
+/* Hidden tooltip bubbles and wide tables must never push a horizontal scrollbar. */
+.admin-shell > .drawer-content {
+  overflow-x: clip;
+}
+
+/* Lucide-style line icon */
+.r-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ------------------------------------------------------------------ topbar */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 28px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar__date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.topbar__sep {
+  width: 1px;
+  height: 18px;
+  background: var(--line-strong);
+}
+
+.topbar__page {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.chord-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding-inline: 10px;
+  border-radius: 999px;
+  font-size: 12px;
   font-weight: 600;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
 }
 
-.menu li a.active svg {
-  color: hsl(var(--p));
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
 }
 
-/* Hover effects for navigation items */
-.menu li a:hover:not(.active) {
-  background-color: hsl(var(--b2));
-  transform: translateX(2px);
+.icon-btn:hover {
+  background: var(--surface-sunken);
+  color: var(--text);
 }
 
-/* Smooth transitions */
-.menu li a {
-  transition: all 0.2s ease-in-out;
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: 6px;
+  padding-block: 4px;
+  padding-inline: 10px 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  max-width: 240px;
 }
 
-/* Drawer responsive styles */
-@media (max-width: 768px) {
-  .is-drawer-close .menu li a span {
-    display: none;
+.user-chip__text {
+  flex-direction: column;
+  min-width: 0;
+  text-align: start;
+  line-height: 1.3;
+}
+
+.user-chip__text strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.user-chip__text small {
+  font-size: 11px;
+}
+
+.user-chip__avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-contrast);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* ----------------------------------------------------------------- sidebar */
+
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+  border-inline-end: 1px solid rgba(185, 167, 121, 0.14);
+  transition: width 0.35s var(--ease);
+}
+
+.sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--pattern) 0 0 / 96px auto;
+  opacity: 0.06;
+  pointer-events: none;
+}
+
+.brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 68px;
+  padding-inline: 16px;
+  color: #fff;
+  border-bottom: 1px solid rgba(185, 167, 121, 0.14);
+  overflow: hidden;
+}
+
+/* The project logo is dark-on-light, so it sits on a light tile. */
+.brand__logo {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--wheat-50);
+  overflow: hidden;
+}
+
+.brand__logo img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.brand__text strong {
+  font-size: 15px;
+}
+
+.brand__text small {
+  color: var(--wheat-500);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.nav {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 14px 8px;
+}
+
+.nav__group {
+  margin-bottom: 14px;
+}
+
+.nav__title {
+  display: block;
+  padding: 0 12px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(201, 216, 212, 0.5);
+}
+
+.nav__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding-inline: 12px;
+  margin-bottom: 2px;
+  border-radius: 10px;
+  color: var(--sidebar-text);
+  font-weight: 500;
+  font-size: 13.5px;
+  transition: background 0.18s, color 0.18s;
+}
+
+.nav__link:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+
+.nav__link.active {
+  background: var(--sidebar-active);
+  color: #fff;
+}
+
+.nav__link.active .r-icon {
+  color: var(--wheat-500);
+}
+
+.nav__link.active::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -14px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
+  background: var(--wheat-500);
+}
+
+.nav__link:focus-visible {
+  outline: 2px solid var(--wheat-500);
+  outline-offset: 1px;
+}
+
+.nav__kbd {
+  font-family: inherit;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  color: rgba(201, 216, 212, 0.7);
+  background: rgba(255, 255, 255, 0.06);
+  opacity: 0;
+  transition: opacity 0.18s;
+  direction: ltr;
+}
+
+.nav__link:hover .nav__kbd,
+.nav__link:focus-visible .nav__kbd {
+  opacity: 1;
+}
+
+.sidebar__foot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-top: 1px solid rgba(185, 167, 121, 0.14);
+}
+
+.foot-card {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: rgba(201, 216, 212, 0.75);
+  background: rgba(185, 167, 121, 0.08);
+  border: 1px solid rgba(185, 167, 121, 0.16);
+}
+
+.foot-card .r-icon {
+  color: var(--wheat-500);
+  width: 16px;
+  height: 16px;
+}
+
+.lang-switch {
+  display: flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.lang-switch button {
+  flex: 1;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sidebar-text);
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+}
+
+.lang-switch button:hover:not(.is-active) {
+  color: #fff;
+}
+
+.lang-switch button.is-active {
+  background: var(--wheat-500);
+  color: var(--forest-950);
+}
+
+.foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.logout {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f1b5bd;
+  border: 1px solid rgba(224, 122, 134, 0.3);
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s;
+}
+
+.logout:hover:not(:disabled) {
+  background: rgba(224, 122, 134, 0.12);
+  border-color: rgba(224, 122, 134, 0.6);
+}
+
+.logout:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.collapse-btn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  color: var(--sidebar-text);
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s;
+}
+
+.collapse-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+/* The arrow points the way the sidebar will move. */
+.collapse-btn__icon {
+  transform: scaleX(-1);
+  transition: transform 0.35s var(--ease);
+}
+
+:host-context([dir='rtl']) .collapse-btn__icon {
+  transform: none;
+}
+
+.drawer-toggle:not(:checked) ~ .drawer-side .collapse-btn__icon {
+  transform: none;
+}
+
+:host-context([dir='rtl']) .drawer-toggle:not(:checked) ~ .drawer-side .collapse-btn__icon {
+  transform: scaleX(-1);
+}
+
+/* Collapsed rail: these set their own `display`, which beats Tailwind's
+   is-drawer-close:hidden utility, so hide them here explicitly. */
+.drawer-toggle:not(:checked) ~ .drawer-side :is(.nav__title, .brand__text, .foot-card, .lang-switch) {
+  display: none;
+}
+
+/* Collapsed rail: centre the icons and the foot buttons. */
+.drawer-toggle:not(:checked) ~ .drawer-side .nav__link {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.drawer-toggle:not(:checked) ~ .drawer-side .brand {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.drawer-toggle:not(:checked) ~ .drawer-side .foot-actions {
+  flex-direction: column;
+}
+
+.drawer-toggle:not(:checked) ~ .drawer-side .logout {
+  flex: none;
+  width: 38px;
+  padding: 0;
+}
+
+.drawer-toggle:not(:checked) ~ .drawer-side .nav__link.active::before {
+  inset-inline-start: -14px;
+}
+
+/* ---------------------------------------------------------- shortcuts list */
+
+.shortcuts-box {
+  font-family: var(--font);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.shortcut-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.shortcut-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.875rem;
+}
+
+.shortcut-list dt {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  direction: ltr;
+}
+
+.shortcut-list dd {
+  color: var(--text-muted);
+}
+
+@media (max-width: 1024px) {
+  .topbar {
+    padding-inline: 16px;
   }
 }
 
-/* User profile section styling */
-.border-t {
-  border-top: 1px solid hsl(var(--bc) / 0.1);
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .nav__link,
+  .nav__kbd,
+  .collapse-btn__icon,
+  .icon-btn {
+    transition: none;
+  }
 }
 
-/* Language switcher dropdown */
-.dropdown-content {
-  z-index: 50;
-}
-
-/* Logout button hover effect */
-.btn-error:hover {
-  background-color: hsl(var(--er) / 0.9);
-  transform: translateY(-1px);
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .admin-shell {
+    display: block;
+  }
 }
