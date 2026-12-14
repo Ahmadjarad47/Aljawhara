@@ -1,0 +1,15 @@
+{
+  "name": "الجوهرة - متجر المنتجات البلاستيكية والورقية والمنظفات",
+  "short_name": "الجوهرة",
+  "description": "تسوّق منتجات بلاستيكية وورقية ومطهرات ومنظفات أونلاين مع توصيل سريع داخل الكويت.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#054239",
+  "icons": [
+    { "src": "/logo-mark.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

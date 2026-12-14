@@ -12,6 +12,9 @@ import { ToastService } from '../../services/toast.service';
 import { ToastComponent } from '../../core/components/toast/toast.component';
 import { ServiceAuth } from '../../auth/service-auth';
 import { RatingDto } from '../../admin/product/product.models';
+import { SeoService } from '../../core/seo/seo.service';
+import { productDescription, productGraph, productName } from '../../core/seo/seo.schema';
+import { SITE } from '../../core/seo/seo.config';
 
 @Component({
   selector: 'app-product-detail',
@@ -32,6 +35,7 @@ export class ProductDetail implements OnInit, OnDestroy {
   private wishlistService = inject(WishlistService);
   public authService = inject(ServiceAuth);
   public toastService = inject(ToastService);
+  private readonly seo = inject(SeoService);
   private languageCheckInterval?: ReturnType<typeof setInterval>;
   private readonly handleStorageChange = (event: StorageEvent) => {
     if (event.key === 'language') this.applyLanguage(event.newValue);
@@ -362,6 +366,8 @@ export class ProductDetail implements OnInit, OnDestroy {
         this.loadProduct(productId);
       } else {
         this.errorMessage.set('Invalid product ID');
+        this.seo.setStatus(404);
+        this.seo.set({ title: { ar: 'المنتج غير موجود', en: 'Product not found' }, noindex: true });
         this.isLoading.set(false);
       }
     });
@@ -388,17 +394,23 @@ export class ProductDetail implements OnInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef),
       catchError(error => {
         console.error('Error loading product:', error);
+        const missing = error?.status === 404;
         this.errorMessage.set(this.currentLanguage() === 'ar'
-          ? 'تعذر تحميل المنتج. تحقق من اتصالك وحاول مجدداً.'
-          : 'Unable to load product. Check your connection and try again.');
+          ? (missing ? 'هذا المنتج غير موجود أو لم يعد متوفراً.' : 'تعذر تحميل المنتج. تحقق من اتصالك وحاول مجدداً.')
+          : (missing ? 'This product does not exist or is no longer available.' : 'Unable to load product. Check your connection and try again.'));
+        // A missing product must not be indexed as a thin page; tell crawlers it is gone.
+        if (missing) this.seo.setStatus(404);
+        this.seo.set({
+          title: missing ? { ar: 'المنتج غير موجود', en: 'Product not found' } : { ar: 'تعذر تحميل المنتج', en: 'Product unavailable' },
+          noindex: true,
+        });
         this.isLoading.set(false);
         return of(null);
       })
     ).subscribe(product => {
       if (product) {
-        console.log(product.ratings);
-        
         this.product.set(product);
+        this.applySeo(product);
         // Reset selected image index when product changes
         this.selectedImageIndex = 0;
         
@@ -428,6 +440,33 @@ export class ProductDetail implements OnInit, OnDestroy {
         }
       }
       this.isLoading.set(false);
+    });
+  }
+
+  /** Title, description, social preview and Product/Breadcrumb JSON-LD for this product. */
+  private applySeo(product: ProductDto): void {
+    const nameAr = productName(product, 'ar');
+    const nameEn = productName(product, 'en');
+    const categoryAr = product.subCategoryNameAr || product.categoryNameAr || product.subCategoryName || '';
+    const categoryEn = product.subCategoryName || product.categoryName || product.subCategoryNameAr || '';
+    const price = `${Number(product.newPrice).toFixed(3)} د.ك`;
+    const priceEn = `KWD ${Number(product.newPrice).toFixed(3)}`;
+    const descAr = productDescription(product, 'ar');
+    const descEn = productDescription(product, 'en');
+    const inStock = product.isInStock && product.totalInStock !== 0;
+
+    this.seo.set({
+      title: { ar: nameAr, en: nameEn },
+      description: {
+        ar: `${nameAr} بسعر ${price}${categoryAr ? ` من قسم ${categoryAr}` : ''}. ${descAr} ${inStock ? 'متوفر مع توصيل سريع داخل الكويت.' : ''}`,
+        en: `${nameEn} for ${priceEn}${categoryEn ? ` in ${categoryEn}` : ''}. ${descEn} ${inStock ? 'In stock with fast delivery across Kuwait.' : ''}`,
+      },
+      canonical: `/product/${product.id}`,
+      image: product.images?.[0],
+      imageAlt: { ar: nameAr, en: nameEn },
+      type: 'product',
+      price: { amount: product.newPrice, currency: SITE.currency, availability: inStock ? 'instock' : 'oos' },
+      jsonLd: productGraph(product, 'ar'),
     });
   }
 

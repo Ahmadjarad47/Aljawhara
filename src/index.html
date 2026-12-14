@@ -1,233 +1,86 @@
 <!doctype html>
-<html lang="en"  data-theme="">
+<html lang="ar" dir="rtl" data-theme="">
 
 <head>
   <meta charset="utf-8">
-  <title>الجوهرة - متجر إلكتروني للمنتجات البلاستيكية والورقية | مطهرات، صحون، بخاخات</title>
   <base href="/">
-  
-  <!-- SEO Meta Tags -->
-  <meta name="description" content="متجر الجوهرة الإلكتروني - تسوق أونلاين أفضل المنتجات البلاستيكية والورقية: مطهرات، صحون بلاستيكية، بخاخات، أرضيات، وأكثر. توصيل سريع وأسعار منافسة.">
-  <meta name="keywords" content="متجر إلكتروني، منتجات بلاستيكية، منتجات ورقية، مطهرات، صحون بلاستيكية، بخاخات، أرضيات، أدوات منزلية، تسوق أونلاين، الجوهرة">
-  <meta name="author" content="الجوهرة">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
+  <!--
+    SEO defaults for the first paint only. SeoService (src/app/core/seo) rewrites
+    title, description, robots, canonical, Open Graph, Twitter and JSON-LD for
+    every route, in the browser and in prerendered/SSR HTML. Do not add a static
+    canonical here: it would point every page at the home page.
+  -->
+  <title>الجوهرة | منتجات بلاستيكية وورقية ومنظفات في الكويت</title>
+  <meta name="description" content="تسوّق أونلاين من الجوهرة في الكويت: صحون وأكواب بلاستيكية، منتجات ورقية، مطهرات، بخاخات ومنظفات أرضيات بأسعار منافسة وتوصيل سريع لكل المناطق.">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-  <meta name="language" content="Arabic">
-  <meta name="revisit-after" content="7 days">
-  
-  <!-- Google Site Verification -->
   <meta name="google-site-verification" content="mCIz-WOHrYELl7H6LbXKl9OIBC8JwCjdkhoyQPP10GM">
-  
-  <!-- Open Graph / Facebook -->
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://aljawharaplus.com/">
-  <meta property="og:title" content="الجوهرة - متجر إلكتروني للمنتجات البلاستيكية والورقية">
-  <meta property="og:description" content="تسوق أونلاين أفضل المنتجات البلاستيكية والورقية: مطهرات، صحون بلاستيكية، بخاخات، أرضيات، وأكثر. توصيل سريع وأسعار منافسة.">
-  <meta property="og:image" content="https://aljawharaplus.com/logo.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:locale" content="ar_SA">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
+  <!-- Social previews (WhatsApp, Instagram, Facebook, X) -->
   <meta property="og:site_name" content="الجوهرة">
-  
-  <!-- Twitter Card -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_KW">
+  <meta property="og:title" content="الجوهرة | منتجات بلاستيكية وورقية ومنظفات في الكويت">
+  <meta property="og:description" content="تسوّق أونلاين من الجوهرة في الكويت: منتجات بلاستيكية وورقية، مطهرات ومنظفات بأسعار منافسة وتوصيل سريع.">
+  <meta property="og:url" content="https://aljawharaplus.com/">
+  <meta property="og:image" content="https://aljawharaplus.com/logo.png">
+  <meta property="og:image:width" content="1600">
+  <meta property="og:image:height" content="706">
+  <meta property="og:image:alt" content="شعار متجر الجوهرة">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:url" content="https://aljawharaplus.com/">
-  <meta name="twitter:title" content="الجوهرة - متجر إلكتروني للمنتجات البلاستيكية والورقية">
-  <meta name="twitter:description" content="تسوق أونلاين أفضل المنتجات البلاستيكية والورقية: مطهرات، صحون بلاستيكية، بخاخات، أرضيات، وأكثر.">
   <meta name="twitter:image" content="https://aljawharaplus.com/logo.png">
-  
-  <!-- Canonical URL -->
-  <link rel="canonical" href="https://aljawharaplus.com/">
-  
-  <!-- Alternate Languages -->
-  <link rel="alternate" hreflang="ar" href="https://aljawharaplus.com/">
-  <link rel="alternate" hreflang="x-default" href="https://aljawharaplus.com/">
-  
-  <!-- Viewport and Mobile Optimization - Enhanced for Performance -->
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+
+  <!-- App / browser chrome -->
+  <meta name="theme-color" content="#054239">
+  <meta name="application-name" content="الجوهرة">
+  <meta name="apple-mobile-web-app-title" content="الجوهرة">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="الجوهرة">
-  
-  <!-- Performance: Mobile-specific optimizations -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="format-detection" content="telephone=no">
-  <meta name="msapplication-TileColor" content="#000000">
-  <meta name="msapplication-config" content="/browserconfig.xml">
-  
-  <!-- Performance: Reduce render-blocking resources -->
-  <meta http-equiv="x-dns-prefetch-control" content="on">
-  
-  <!-- Performance: Reduce layout shift -->
-  <link rel="icon" type="image/png" sizes="32x32" href="logo-mark.png">
-  <link rel="icon" type="image/png" sizes="16x16" href="logo-mark.png">
-  
-  <!-- Security Headers -->
-  <!-- Note: CSP with nonces should be set via server headers in production for better security -->
-  <!-- <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; font-src 'self' data: https:; connect-src 'self' https://api.aljawharaplus.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests; block-all-mixed-content;"> -->
-  <meta http-equiv="X-Content-Type-Options" content="nosniff">
-  <meta http-equiv="X-Frame-Options" content="SAMEORIGIN">
-  <meta http-equiv="X-XSS-Protection" content="1; mode=block">
-  <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Permissions-Policy" content="geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()">
-  <meta http-equiv="Strict-Transport-Security" content="max-age=31536000; includeSubDomains; preload">
-  
-  <!-- Performance: Resource Hints - Critical for mobile -->
+  <meta name="google" content="notranslate">
+  <link rel="icon" type="image/png" sizes="512x512" href="/logo-mark.png">
+  <link rel="apple-touch-icon" href="/logo-mark.png">
+  <link rel="manifest" href="/site.webmanifest">
+
+  <!-- Connections the first page needs (API + product images) -->
   <link rel="preconnect" href="https://api.aljawharaplus.com" crossorigin>
-  <link rel="preconnect" href="https://pub-f74e7f2ba8e642ce869f4e0826b90ff8.r2.dev" crossorigin>
+  <link rel="preconnect" href="https://pub-f74e7f2ba8e642ce869f4e0826b90ff8.r2.dev">
   <link rel="dns-prefetch" href="https://api.aljawharaplus.com">
   <link rel="dns-prefetch" href="https://pub-f74e7f2ba8e642ce869f4e0826b90ff8.r2.dev">
-  
-  <!-- Performance: Preload critical resources with proper priorities -->
   <link rel="preload" href="/logo.png" as="image" type="image/png" fetchpriority="high">
-  
-  <!-- Performance: Preconnect to external domains (defer non-critical) -->
-  <link rel="dns-prefetch" href="https://fonts.googleapis.com">
-  <link rel="dns-prefetch" href="https://fonts.gstatic.com">
-  
-  <!-- Performance: Prefetch likely next pages (mobile-optimized) -->
-  <link rel="prefetch" href="/product" as="document">
-  <link rel="prefetch" href="/cart" as="document">
-  
-  <!-- Performance: Preload critical fonts if using custom fonts -->
-  <!-- <link rel="preload" href="/fonts/custom-font.woff2" as="font" type="font/woff2" crossorigin> -->
-  
-  <!-- Performance: Optimize rendering -->
+
   <style>
-    /* Prevent layout shift during initial load */
-    app-root {
-      display: block;
-      min-height: 100vh;
-    }
-    /* Optimize font rendering */
-    * {
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      text-rendering: optimizeLegibility;
-    }
-    /* Critical CSS: Prevent FOUC (Flash of Unstyled Content) */
+    app-root { display: block; min-height: 100vh; }
     body {
       margin: 0;
       padding: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-    /* Optimize image loading - Mobile Performance */
-    img {
-      content-visibility: auto;
-      contain-intrinsic-size: 1px 1000px;
-      image-rendering: -webkit-optimize-contrast;
-      image-rendering: crisp-edges;
-    }
-    
-    /* Performance: Reduce paint complexity */
-    * {
-      will-change: auto;
-    }
-    
-    /* Performance: Optimize scrolling on mobile */
-    html {
-      -webkit-overflow-scrolling: touch;
-      scroll-behavior: smooth;
-    }
-    
-    /* Performance: Reduce layout shifts */
-    body {
       overflow-x: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
+    html { scroll-behavior: smooth; }
+    img { max-width: 100%; height: auto; }
   </style>
-  
-  <!-- Favicon and Icons -->
-  <link rel="icon" type="image/png" href="logo-mark.png">
-  <link rel="apple-touch-icon" href="logo-mark.png">
-  <meta name="description" content="الجوهرة - متجر إلكتروني للمنتجات البلاستيكية والورقية: مطهرات، صحون بلاستيكية، بخاخات، أرضيات، وأدوات منزلية">
-  
-  <!-- Performance: Preload Critical Resources -->
-  <!-- These will be automatically injected by Angular build process for production -->
-  
-  <!-- Structured Data (JSON-LD) -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Store",
-    "name": "الجوهرة",
-    "description": "متجر إلكتروني متخصص في بيع المنتجات البلاستيكية والورقية: مطهرات، صحون بلاستيكية، بخاخات، أرضيات، وأدوات منزلية",
-    "url": "https://aljawharaplus.com",
-    "logo": "https://aljawharaplus.com/logo.png",
-    "image": "https://aljawharaplus.com/logo.png",
-    "telephone": "",
-    "address": {
-      "@type": "PostalAddress",
-      "addressCountry": "KW",
-      "addressLocality": "الشويخ الصناعية",
-      "streetAddress": "الكويت، الشويخ الصناعية"
-    },
-    "priceRange": "$$",
-    "openingHoursSpecification": {
-      "@type": "OpeningHoursSpecification",
-      "dayOfWeek": [
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-        "Sunday"
-      ],
-      "opens": "00:00",
-      "closes": "23:59"
-    },
-    "sameAs": [],
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": "https://aljawharaplus.com/product?search={search_term_string}",
-      "query-input": "required name=search_term_string"
-    }
-  }
-  </script>
-  
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "الجوهرة",
-    "url": "https://aljawharaplus.com",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": "https://aljawharaplus.com/product?search={search_term_string}",
-      "query-input": "required name=search_term_string"
-    }
-  }
-  </script>
-  
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "الجوهرة",
-    "url": "https://aljawharaplus.com",
-    "logo": "https://aljawharaplus.com/logo.png",
-    "contactPoint": {
-      "@type": "ContactPoint",
-      "contactType": "customer service",
-      "availableLanguage": "Arabic"
-    }
-  }
-  </script>
-  
-  <!-- Disable automatic translation -->
-  <meta name="google" content="notranslate">
-
 </head>
 
 <body>
   <app-root></app-root>
   <noscript>
-    <div style="text-align: center; padding: 50px; font-family: Arial, sans-serif;">
-      <h1>JavaScript Required</h1>
-      <p>This application requires JavaScript to be enabled. Please enable JavaScript in your browser settings.</p>
+    <div style="text-align:center;padding:48px 16px;font-family:system-ui,sans-serif;line-height:1.8">
+      <p><strong>الجوهرة - متجر المنتجات البلاستيكية والورقية والمنظفات في الكويت</strong></p>
+      <p>يرجى تفعيل JavaScript في المتصفح لتصفح المتجر وإتمام الطلبات.</p>
+      <p>
+        <a href="/product">المنتجات</a> ·
+        <a href="/about">من نحن</a> ·
+        <a href="/contact">تواصل معنا</a> ·
+        <a href="tel:+96567070814">‎+965 67070814</a>
+      </p>
     </div>
   </noscript>
-  
 </body>
 
 </html>

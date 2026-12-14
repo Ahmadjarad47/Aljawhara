@@ -1,4 +1,4 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection } from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter, withComponentInputBinding, withViewTransitions, withPreloading, withInMemoryScrolling } from '@angular/router';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import { routes } from './app.routes';
@@ -6,6 +6,7 @@ import { provideClientHydration, withEventReplay, withHttpTransferCacheOptions }
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { catalogFreshnessInterceptor, isCatalogUrl } from './core/interceptors/catalog-freshness.interceptor';
 import { SelectivePreloadingStrategy } from './core/strategies/selective-preloading.strategy';
+import { SeoService } from './core/seo/seo.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -38,5 +39,10 @@ export const appConfig: ApplicationConfig = {
       withFetch(), // Use Fetch API instead of XHR for better performance and modern browser support
       withInterceptors([authInterceptor, catalogFreshnessInterceptor])
     ),
+
+    // SEO: title, meta, canonical, Open Graph and JSON-LD for every route
+    provideAppInitializer(() => {
+      inject(SeoService);
+    }),
   ]
 };

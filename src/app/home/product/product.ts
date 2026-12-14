@@ -5,7 +5,10 @@ import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { ProductService, ProductFilters, ProductResponse } from './product-service';
 import { CategoryDto, ProductSummaryDto, SubCategoryDto } from './product.models';
-import { Observable, map, catchError, of, Subscription } from 'rxjs';
+import { Observable, map, catchError, of, Subscription, tap } from 'rxjs';
+import { SeoService } from '../../core/seo/seo.service';
+import { breadcrumbList, productItemList, webPage } from '../../core/seo/seo.schema';
+import { SITE, absoluteUrl } from '../../core/seo/seo.config';
 import { CartService } from '../../core/service/cart-service';
 import { WishlistService } from '../../core/service/wishlist-service';
 import { ToastService } from '../../services/toast.service';
@@ -250,6 +253,10 @@ export class Product implements OnInit, OnDestroy {
   // Data observables
   products$: Observable<ProductSummaryDto[]> = new Observable();
   categories$: Observable<CategoryDto[]> = new Observable();
+  /** Loaded categories and products, kept for SEO (titles, ItemList). */
+  private readonly categoryList = signal<CategoryDto[]>([]);
+  private readonly shownProducts = signal<ProductSummaryDto[]>([]);
+  private readonly seo = inject(SeoService);
   subCategories$: Observable<SubCategoryDto[]> = new Observable();
   
   // Computed filters observable
@@ -292,6 +299,73 @@ export class Product implements OnInit, OnDestroy {
     effect(() => {
       const filters = this.filters$();
       this.loadProducts(filters);
+    });
+
+    effect(() => this.applySeo());
+  }
+
+  /**
+   * The plain catalog and single-category views are indexable landing pages,
+   * each with its own canonical. Search results, sorting and combined filters
+   * are thin duplicates: kept out of the index but their links still followed.
+   */
+  private applySeo(): void {
+    const categories = this.selectedCategories();
+    const sub = this.selectedSubCategories();
+    const f = this.filters();
+    const price = this.priceRange();
+    const search = this.searchQuery().trim();
+    const refined = !!search || sub.length > 0 || categories.length > 1
+      || this.sortBy() !== 'newest' || this.bestDiscount() || f.inStock || f.onSale || f.newArrival
+      || price.min != null || price.max != null || this.selectedRating() > 0;
+
+    const category = categories.length === 1
+      ? this.categoryList().find(c => c.id === categories[0])
+      : undefined;
+    const path = category ? `/product?categoryId=${category.id}` : '/product';
+    const url = absoluteUrl(path);
+    const products = this.shownProducts();
+
+    if (search) {
+      this.seo.set({
+        title: { ar: `نتائج البحث عن "${search}"`, en: `Search results for "${search}"` },
+        noindex: true,
+      });
+      return;
+    }
+    if (refined) {
+      this.seo.set({ noindex: true });
+      return;
+    }
+    if (category) {
+      const nameAr = category.nameAr || category.name;
+      const nameEn = category.name || category.nameAr;
+      const descAr = category.descriptionAr || category.description || '';
+      const descEn = category.description || category.descriptionAr || '';
+      this.seo.set({
+        title: { ar: `${nameAr} - تسوّق أونلاين في الكويت`, en: `${nameEn} - Shop online in Kuwait` },
+        description: {
+          ar: `تسوّق ${nameAr} من الجوهرة${descAr ? `: ${descAr}` : ''}. ${category.productCount ? `${category.productCount} منتج ` : ''}بأسعار منافسة وتوصيل سريع داخل الكويت.`,
+          en: `Shop ${nameEn} at Aljawhara${descEn ? `: ${descEn}` : ''}. ${category.productCount ? `${category.productCount} products ` : ''}at great prices with fast delivery across Kuwait.`,
+        },
+        canonical: path,
+        image: products[0]?.mainImage,
+        jsonLd: [
+          webPage('CollectionPage', url, nameAr, descAr || nameAr, 'ar', { breadcrumb: { '@id': `${url}#breadcrumb` }, mainEntity: { '@id': `${url}#itemlist` } }),
+          breadcrumbList([{ name: 'الرئيسية', path: '/' }, { name: 'المنتجات', path: '/product' }, { name: nameAr }], url),
+          productItemList(products, url, 'ar'),
+        ],
+      });
+      return;
+    }
+    // Plain catalog: route defaults for the text, plus the listing graph.
+    this.seo.set({
+      canonical: path,
+      jsonLd: [
+        webPage('CollectionPage', url, 'جميع المنتجات', SITE.description.ar, 'ar', { breadcrumb: { '@id': `${url}#breadcrumb` }, mainEntity: { '@id': `${url}#itemlist` } }),
+        breadcrumbList([{ name: 'الرئيسية', path: '/' }, { name: 'المنتجات' }], url),
+        productItemList(products, url, 'ar'),
+      ],
     });
   }
 
@@ -370,6 +444,7 @@ export class Product implements OnInit, OnDestroy {
             isInWishlist: wishlistIds.has(p.id)
           }));
           this.products$ = of(products);
+          this.shownProducts.set(products);
           this.totalCount.set(products.length);
         } else {
           // Paginated response - backend returns { Products, TotalCount, PageNumber, PageSize }
@@ -380,6 +455,7 @@ export class Product implements OnInit, OnDestroy {
             isInWishlist: wishlistIds.has(p.id)
           }));
           this.products$ = of(products);
+          this.shownProducts.set(products);
           this.totalCount.set(totalCount);
         }
         this.isLoading.set(false);
@@ -395,6 +471,7 @@ export class Product implements OnInit, OnDestroy {
   loadCategories() {
     this.categoriesError.set(false);
     this.categories$ = this.productService.getCategories().pipe(
+      tap(categories => this.categoryList.set(Array.isArray(categories) ? categories : [])),
       catchError(error => {
         this.categoriesError.set(true);
         console.error('Error loading categories:', error);

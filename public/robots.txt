@@ -1,44 +1,24 @@
-# robots.txt for الجوهرة - متجر إلكتروني للمنتجات البلاستيكية والورقية
+# robots.txt — aljawharaplus.com
+# Pages that must stay out of search results carry <meta name="robots" content="noindex">
+# instead of being blocked here, so crawlers can still read that instruction.
 
 User-agent: *
 Allow: /
-Allow: /product
-Allow: /product/*
-Allow: /about
-Allow: /contact
-Allow: /privacy
-Allow: /terms
-Allow: /cookies
-Allow: /cart
 
-# Disallow private/admin areas
-Disallow: /admin/
-Disallow: /user/
-Disallow: /auth/
-Disallow: /checkout/
-Disallow: /checkout/success
-
-# Disallow API endpoints
+# Private and transactional areas: no value in search, waste of crawl budget
+Disallow: /admin
+Disallow: /user
+Disallow: /auth
+Disallow: /checkout
+Disallow: /cart
+Disallow: /wishlist
+Disallow: /maintenance
 Disallow: /api/
 
-# Allow common assets
-Allow: /favicon.ico
-Allow: /logo.png
-Allow: /*.css$
-Allow: /*.js$
-Allow: /*.png$
-Allow: /*.jpg$
-Allow: /*.jpeg$
-Allow: /*.gif$
-Allow: /*.svg$
-Allow: /*.ico$
-Allow: /*.woff$
-Allow: /*.woff2$
-Allow: /*.ttf$
-Allow: /*.eot$
+# Internal search results and sort/filter combinations of the catalog
+Disallow: /*?*search=
+Disallow: /*?*sortBy=
+Disallow: /*?*bestDiscount=
+Disallow: /*?*onSale=
 
-# Sitemap location
 Sitemap: https://aljawharaplus.com/sitemap.xml
-
-# Crawl-delay (optional - adjust as needed)
-# Crawl-delay: 1

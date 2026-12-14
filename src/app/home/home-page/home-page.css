@@ -730,7 +730,8 @@ input:focus {
   .category-card:hover {
     transform: translateY(-2px) scale(1.02);
   }
-  .carousel-slide h1 {
+  .carousel-slide h1,
+  .carousel-slide h2 {
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
   }
 }

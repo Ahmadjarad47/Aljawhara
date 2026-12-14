@@ -461,7 +461,7 @@
                 <div class="relative">
                   <div class="aspect-square bg-base-200 overflow-hidden">
                     <div class="img-container w-full h-full">
-                      <img [src]="product.mainImage || 'https://via.placeholder.com/400x400?text=No+Image'"
+                      <img [src]="product.mainImage || '/logo-mark.png'"
                            [alt]="product.title"
                            loading="lazy"
                            (load)="$event.target.classList.add('loaded')"
@@ -567,7 +567,7 @@
                 <div class="relative w-28 h-28 bg-base-200 rounded-xl overflow-hidden flex-shrink-0">
                   <div class="img-container w-full h-full">
                   
-                    <img  [src]="product.mainImage || 'https://via.placeholder.com/400x400?text=No+Image'"
+                    <img  [src]="product.mainImage || '/logo-mark.png'"
                          [alt]="getProductName(product)"
                          loading="lazy"
                          (load)="$event.target.classList.add('loaded')"
@@ -651,7 +651,7 @@
                 <div class="card-body p-4">
                   <div class="aspect-square bg-base-200 rounded-lg overflow-hidden mb-4">
                     <div class="img-container w-full h-full">
-                      <img [src]="product.mainImage || 'https://via.placeholder.com/400x400?text=No+Image'" 
+                      <img [src]="product.mainImage || '/logo-mark.png'" 
                            [alt]="getProductName(product)"
                            loading="lazy"
                            (load)="$event.target.classList.add('loaded')"

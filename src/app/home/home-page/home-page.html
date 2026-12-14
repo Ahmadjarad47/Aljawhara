@@ -1,5 +1,7 @@
 <div class="home-page-theme">
   <main>
+  <!-- One page-level heading for search engines and screen readers; slide headings are h2. -->
+  <h1 class="sr-only">{{ currentLanguage() === 'ar' ? 'الجوهرة - متجر المنتجات البلاستيكية والورقية والمنظفات في الكويت' : 'Aljawhara - Plastic, Paper and Cleaning Supplies Store in Kuwait' }}</h1>
   <!-- Wishlist Toggle Button (if not showing wishlist) -->
   @if (!showWishlist()) {
   <!-- Hero Carousel Section - Full Width -->
@@ -52,7 +54,7 @@
 
               <!-- Main Heading -->
               <div class="slide-content-animate" style="animation-delay: 0.2s;">
-                <h1
+                <h2
                   class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-extrabold text-white leading-tight">
                   {{slide.title}}
                   <span class="block text-[#b9a779] mt-1 sm:mt-2"
@@ -60,7 +62,7 @@
                     {{slide.titleHighlight}}
                   </span>
                   <span class="block mt-1 sm:mt-2">{{slide.titleEnd}}</span>
-                </h1>
+                </h2>
               </div>
 
               <!-- Subtitle -->

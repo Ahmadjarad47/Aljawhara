@@ -28,8 +28,14 @@ export const serverRoutes: ServerRoute[] = environment.maintenance.enabled ? [
     renderMode: RenderMode.Server,
     headers: { 'Cache-Control': 'no-store' }
   },
+  // Static content pages: prerendered HTML with their own title, canonical and JSON-LD.
+  ...['about', 'contact', 'privacy', 'terms', 'cookies'].map(path => ({ path, renderMode: RenderMode.Prerender } as const)),
+  // Private or per-visitor pages: nothing for crawlers, rendered in the browser.
+  ...['cart', 'wishlist', 'maintenance', 'auth', 'auth/**', 'user', 'user/**', 'admin', 'admin/**'].map(path => ({ path, renderMode: RenderMode.Client } as const)),
   {
+    // Anything else is the not-found page: rendered on the server so it can answer 404.
     path: '**',
-    renderMode: RenderMode.Prerender
+    renderMode: RenderMode.Server,
+    headers: { 'Cache-Control': 'no-store' }
   }
 ];
