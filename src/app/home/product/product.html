@@ -11,7 +11,7 @@
           <!-- Title Row -->
           <div class="flex items-center gap-2">
            
-            <h1 class="text-xl font-bold" style="color: #054239;">{{t('products')}}</h1>
+            <h1 class="text-xl font-bold" style="color: #054239;">{{ pageHeading() }}</h1>
           </div>
           
           <!-- Search Row -->
@@ -54,8 +54,8 @@
         <div class="hidden lg:flex lg:items-center lg:justify-between gap-6">
           <!-- Left Section: Title -->
           <div class="flex-shrink-0">
-            <h1 class="text-3xl font-bold" style="color: #054239;">{{t('products')}}</h1>
-            <p class="mt-1" style="color: rgba(22, 22, 22, 0.75); font-weight: 500;">{{t('discoverProducts')}}</p>
+            <h1 class="text-3xl font-bold" style="color: #054239;">{{ pageHeading() }}</h1>
+            <p class="mt-1" style="color: rgba(22, 22, 22, 0.75); font-weight: 500;">{{ pageIntro() }}</p>
           </div>
           <!-- Right Section: Search and View Toggle -->
           <div class="flex items-center gap-4 flex-1 justify-end">
@@ -89,6 +89,34 @@
         </div>
       </div>
     </div>
+
+    <!-- Subcategory links: real <a href> so search engines can reach every subcategory page. -->
+    @if (subCategoryLinks().length) {
+      <nav class="container mx-auto px-4 pt-4" [attr.aria-label]="t('subCategories')">
+        <ul class="flex gap-2 overflow-x-auto pb-1 list-none m-0 p-0">
+          @if (currentSubCategory(); as current) {
+            <li class="shrink-0">
+              <a class="btn btn-sm btn-ghost border border-base-300 rounded-full"
+                 [routerLink]="['/product']" [queryParams]="{ categoryId: current.parent.id }">
+                {{ getCategoryName(current.parent) }}
+              </a>
+            </li>
+          }
+          @for (sub of subCategoryLinks(); track sub.id) {
+            <li class="shrink-0">
+              <a class="btn btn-sm rounded-full border"
+                 [class.btn-primary]="currentSubCategory()?.sub?.id === sub.id"
+                 [class.btn-ghost]="currentSubCategory()?.sub?.id !== sub.id"
+                 [attr.aria-current]="currentSubCategory()?.sub?.id === sub.id ? 'page' : null"
+                 [routerLink]="['/product']" [queryParams]="{ subCategoryId: sub.id }">
+                {{ getCategoryName(sub) }}
+                <span class="badge badge-sm badge-ghost">{{ sub.productCount }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </nav>
+    }
 
     <div class="container mx-auto px-2 py-6 flex-1">
       <div class="flex flex-col lg:flex-row gap-6">

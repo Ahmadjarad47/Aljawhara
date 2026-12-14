@@ -73,6 +73,11 @@ async function main() {
     return;
   }
 
+  // Subcategories (e.g. plates, paper cups) are the closest match to what people search for.
+  const subCategories = categories
+    .flatMap(c => (Array.isArray(c.subCategories) ? c.subCategories : []))
+    .filter(sc => sc && sc.id && sc.isActive !== false && sc.isDeleted !== true && (sc.productCount ?? 0) > 0);
+
   if (!products.length) {
     console.warn('[sitemap] API returned no products; keeping the static sitemap.');
     return;
@@ -83,6 +88,9 @@ async function main() {
     ...categories.map(c => urlEntry(`${ORIGIN}/product?categoryId=${c.id}`, {
       lastmod: day(c.updatedAt || c.createdAt),
       images: c.image ? [c.image] : [],
+    })),
+    ...subCategories.map(sc => urlEntry(`${ORIGIN}/product?subCategoryId=${sc.id}`, {
+      lastmod: day(sc.updatedAt || sc.createdAt),
     })),
     ...products.map(p => urlEntry(`${ORIGIN}/product/${p.id}`, {
       lastmod: day(p.updatedAt || p.createdAt),
@@ -103,7 +111,7 @@ async function main() {
 
   if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });
   writeFileSync(join(OUT_DIR, 'sitemap.xml'), body, 'utf8');
-  console.log(`[sitemap] ${entries.length} URLs (${products.length} products, ${categories.length} categories) → ${join(OUT_DIR, 'sitemap.xml')}`);
+  console.log(`[sitemap] ${entries.length} URLs (${products.length} products, ${categories.length} categories, ${subCategories.length} subcategories) → ${join(OUT_DIR, 'sitemap.xml')}`);
 }
 
 main().catch(err => {

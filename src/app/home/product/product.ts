@@ -32,7 +32,7 @@ export interface Filters {
 
 @Component({
   selector: 'app-product',
-  imports: [CommonModule, FormsModule, ToastComponent],
+  imports: [CommonModule, FormsModule, ToastComponent, RouterLink],
   templateUrl: './product.html',
   styleUrl: './product.css'
 })
@@ -71,6 +71,7 @@ export class Product implements OnInit, OnDestroy {
       // Header
       products: 'المنتجات',
       discoverProducts: 'اكتشف منتجات رائعة مصممة خصيصاً لك',
+      subCategories: 'الأقسام الفرعية',
       searchProducts: 'ابحث عن المنتجات...',
       // Filters
       filters: 'الفلاتر',
@@ -137,6 +138,7 @@ export class Product implements OnInit, OnDestroy {
       // Header
       products: 'Products',
       discoverProducts: 'Discover amazing products tailored for you',
+      subCategories: 'Subcategories',
       searchProducts: 'Search products...',
       // Filters
       filters: 'Filters',
@@ -304,26 +306,78 @@ export class Product implements OnInit, OnDestroy {
     effect(() => this.applySeo());
   }
 
-  /**
-   * The plain catalog and single-category views are indexable landing pages,
-   * each with its own canonical. Search results, sorting and combined filters
-   * are thin duplicates: kept out of the index but their links still followed.
-   */
-  private applySeo(): void {
+  /** True when the view is exactly one category or one subcategory, with no other filter. */
+  private readonly isLandingView = computed(() => {
     const categories = this.selectedCategories();
     const sub = this.selectedSubCategories();
     const f = this.filters();
     const price = this.priceRange();
-    const search = this.searchQuery().trim();
-    const refined = !!search || sub.length > 0 || categories.length > 1
+    const refined = !!this.searchQuery().trim()
       || this.sortBy() !== 'newest' || this.bestDiscount() || f.inStock || f.onSale || f.newArrival
       || price.min != null || price.max != null || this.selectedRating() > 0;
+    const single = (categories.length === 1 && sub.length === 0)
+      || (sub.length === 1 && categories.length === 0)
+      || (categories.length === 0 && sub.length === 0);
+    return !refined && single;
+  });
 
-    const category = categories.length === 1
-      ? this.categoryList().find(c => c.id === categories[0])
+  /** The single category shown, when the view is one category. */
+  readonly currentCategory = computed(() => {
+    const ids = this.selectedCategories();
+    return ids.length === 1 && this.selectedSubCategories().length === 0
+      ? this.categoryList().find(c => c.id === ids[0])
       : undefined;
-    const path = category ? `/product?categoryId=${category.id}` : '/product';
-    const url = absoluteUrl(path);
+  });
+
+  /** The single subcategory shown, with its parent category. */
+  readonly currentSubCategory = computed(() => {
+    const ids = this.selectedSubCategories();
+    if (ids.length !== 1 || this.selectedCategories().length > 0) return undefined;
+    for (const parent of this.categoryList()) {
+      const sub = parent.subCategories?.find(s => s.id === ids[0]);
+      if (sub) return { sub, parent };
+    }
+    return undefined;
+  });
+
+  /** Subcategory links to show as crawlable navigation under the heading. */
+  readonly subCategoryLinks = computed(() => {
+    const parent = this.currentCategory() ?? this.currentSubCategory()?.parent;
+    return (parent?.subCategories ?? []).filter(s => s.productCount > 0);
+  });
+
+  /** Visible h1: the category or subcategory name, so it matches what people search for. */
+  readonly pageHeading = computed(() => {
+    const ar = this.currentLanguage() === 'ar';
+    const sub = this.currentSubCategory()?.sub;
+    const category = this.currentCategory();
+    if (sub) return ar ? (sub.nameAr || sub.name) : (sub.name || sub.nameAr);
+    if (category) return ar ? (category.nameAr || category.name) : (category.name || category.nameAr);
+    return this.t('products');
+  });
+
+  readonly pageIntro = computed(() => {
+    const ar = this.currentLanguage() === 'ar';
+    const current = this.currentSubCategory();
+    const item = current?.sub ?? this.currentCategory();
+    if (!item) return this.t('discoverProducts');
+    const own = ar ? (item.descriptionAr || item.description) : (item.description || item.descriptionAr);
+    const parent = current?.parent;
+    const fallback = parent ? (ar ? (parent.descriptionAr || parent.description) : (parent.description || parent.descriptionAr)) : '';
+    const text = (own && own.trim() !== this.pageHeading().trim() ? own : fallback) || '';
+    return text.trim() || this.t('discoverProducts');
+  });
+
+  /**
+   * The plain catalog, single-category and single-subcategory views are
+   * indexable landing pages, each with its own canonical. Search results,
+   * sorting and combined filters are thin duplicates: kept out of the index
+   * but their links still followed.
+   */
+  private applySeo(): void {
+    const search = this.searchQuery().trim();
+    const category = this.currentCategory();
+    const current = this.currentSubCategory();
     const products = this.shownProducts();
 
     if (search) {
@@ -333,10 +387,44 @@ export class Product implements OnInit, OnDestroy {
       });
       return;
     }
-    if (refined) {
+    if (!this.isLandingView()) {
       this.seo.set({ noindex: true });
       return;
     }
+    if (current) {
+      const { sub, parent } = current;
+      const path = `/product?subCategoryId=${sub.id}`;
+      const url = absoluteUrl(path);
+      const nameAr = sub.nameAr || sub.name;
+      const nameEn = sub.name || sub.nameAr;
+      const parentAr = parent.nameAr || parent.name;
+      const parentEn = parent.name || parent.nameAr;
+      const intro = this.pageIntro();
+      const descAr = [sub.descriptionAr, sub.description, parent.descriptionAr].find(d => d && d.trim() && d.trim() !== nameAr.trim()) || '';
+      const descEn = [sub.description, sub.descriptionAr, parent.description].find(d => d && d.trim() && d.trim() !== nameEn.trim()) || '';
+      this.seo.set({
+        title: { ar: `${nameAr} | ${parentAr} في الكويت`, en: `${nameEn} | ${parentEn} in Kuwait` },
+        description: {
+          ar: `تسوّق ${nameAr} أونلاين من الجوهرة في الكويت${descAr ? `: ${descAr}` : ''}. ${sub.productCount ? `${sub.productCount} منتج ` : ''}ضمن قسم ${parentAr} بأسعار منافسة وتوصيل سريع.`,
+          en: `Shop ${nameEn} online at Aljawhara Kuwait${descEn ? `: ${descEn}` : ''}. ${sub.productCount ? `${sub.productCount} products ` : ''}in ${parentEn} at great prices with fast delivery.`,
+        },
+        canonical: path,
+        image: products[0]?.mainImage,
+        jsonLd: [
+          webPage('CollectionPage', url, nameAr, intro || nameAr, 'ar', { breadcrumb: { '@id': `${url}#breadcrumb` }, mainEntity: { '@id': `${url}#itemlist` } }),
+          breadcrumbList([
+            { name: 'الرئيسية', path: '/' },
+            { name: 'المنتجات', path: '/product' },
+            { name: parentAr, path: `/product?categoryId=${parent.id}` },
+            { name: nameAr },
+          ], url),
+          productItemList(products, url, 'ar'),
+        ],
+      });
+      return;
+    }
+    const path = category ? `/product?categoryId=${category.id}` : '/product';
+    const url = absoluteUrl(path);
     if (category) {
       const nameAr = category.nameAr || category.name;
       const nameEn = category.name || category.nameAr;
@@ -398,13 +486,19 @@ export class Product implements OnInit, OnDestroy {
         }
       }
       
-      // Handle categoryId parameter
-      if (params['categoryId']) {
-        const categoryId = parseInt(params['categoryId']);
-        if (!isNaN(categoryId)) {
-          this.selectedCategories.set([categoryId]);
-          this.currentPage.set(1);
-        }
+      // Category / subcategory come from the URL, so each has a shareable,
+      // indexable address (/product?categoryId=7, /product?subCategoryId=32).
+      // A new URL replaces the previous one's selection.
+      const categoryId = parseInt(params['categoryId'], 10);
+      const subCategoryId = parseInt(params['subCategoryId'], 10);
+      if (!isNaN(subCategoryId)) {
+        this.selectedSubCategories.set([subCategoryId]);
+        this.selectedCategories.set(!isNaN(categoryId) ? [categoryId] : []);
+        this.currentPage.set(1);
+      } else if (!isNaN(categoryId)) {
+        this.selectedCategories.set([categoryId]);
+        this.selectedSubCategories.set([]);
+        this.currentPage.set(1);
       }
       
       // Handle bestDiscount parameter

@@ -192,6 +192,9 @@ export function productGraph(product: ProductDto, lang: Lang): Node[] {
 
   const homeName = lang === 'ar' ? 'الرئيسية' : 'Home';
   const productsName = lang === 'ar' ? 'المنتجات' : 'Products';
+  const subName = lang === 'ar'
+    ? (product.subCategoryNameAr || product.subCategoryName)
+    : (product.subCategoryName || product.subCategoryNameAr);
   return [
     webPage('ItemPage', url, name, clip(description), lang, {
       breadcrumb: { '@id': `${url}#breadcrumb` },
@@ -199,7 +202,12 @@ export function productGraph(product: ProductDto, lang: Lang): Node[] {
       ...(product.updatedAt ? { dateModified: product.updatedAt } : {}),
     }),
     node,
-    breadcrumbList([{ name: homeName, path: '/' }, { name: productsName, path: '/product' }, { name }], url),
+    breadcrumbList([
+      { name: homeName, path: '/' },
+      { name: productsName, path: '/product' },
+      ...(product.subCategoryId && subName ? [{ name: subName, path: `/product?subCategoryId=${product.subCategoryId}` }] : []),
+      { name },
+    ], url),
   ];
 }
 

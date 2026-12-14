@@ -2,7 +2,11 @@
   <div class="detail-container">
     <nav class="detail-breadcrumb" [attr.aria-label]="t('breadcrumb')">
       <a routerLink="/">{{ t('home') }}</a><span aria-hidden="true">/</span>
-      <a routerLink="/product">{{ getCategoryName(product()) }}</a><span aria-hidden="true">/</span>
+      @if (product()?.subCategoryId) {
+        <a routerLink="/product" [queryParams]="{ subCategoryId: product()!.subCategoryId }">{{ getSubCategoryName(product()) || getCategoryName(product()) }}</a><span aria-hidden="true">/</span>
+      } @else {
+        <a routerLink="/product">{{ getCategoryName(product()) }}</a><span aria-hidden="true">/</span>
+      }
       <span class="breadcrumb-current" aria-current="page">{{ getProductName(product()) }}</span>
     </nav>
     @if (isLoading()) {
