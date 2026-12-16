@@ -148,10 +148,10 @@ export class ProductDetail implements OnInit, OnDestroy {
       itemsAvailable: 'عنصر متوفر',
       removed: 'تمت الإزالة',
       hasBeenRemoved: 'تمت إزالته من السلة',
-      addToWishlist: 'أضف إلى قائمة الأمنيات',
-      removeFromWishlist: 'إزالة من قائمة الأمنيات',
-      addedToWishlist: 'تمت إضافة المنتج إلى قائمة الأمنيات',
-      removedFromWishlist: 'تمت إزالة المنتج من قائمة الأمنيات'
+      addToWishlist: 'أضف إلى المفضلة',
+      removeFromWishlist: 'إزالة من المفضلة',
+      addedToWishlist: 'تمت إضافة المنتج إلى المفضلة',
+      removedFromWishlist: 'تمت إزالة المنتج من المفضلة'
     },
     en: {
       breadcrumb: 'Breadcrumb',

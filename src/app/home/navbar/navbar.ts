@@ -111,7 +111,7 @@ export class Navbar implements OnInit, OnDestroy {
       categories: 'الفئات',
       pages: 'الصفحات',
       language: 'اللغة',
-      wishlist: 'قائمة الأمنيات',
+      wishlist: 'المفضلة',
       cart: 'السلة',
       account: 'الحساب',
       login: 'تسجيل الدخول',

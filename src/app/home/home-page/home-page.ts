@@ -144,18 +144,18 @@ export class HomePage implements OnInit, OnDestroy {
       support247: 'دعم 24/7',
       support247Desc: 'دعم العملاء على مدار الساعة لمساعدتك في أي أسئلة أو مخاوف.',
       // Wishlist
-      myWishlist: 'قائمة الأمنيات',
-      addToWishlist: 'أضف إلى قائمة الأمنيات',
-      wishlistEmpty: 'قائمة الأمنيات فارغة',
-      wishlistEmptyDesc: 'لم تقم بإضافة أي منتجات إلى قائمة الأمنيات بعد.',
+      myWishlist: 'المفضلة',
+      addToWishlist: 'أضف إلى المفضلة',
+      wishlistEmpty: 'المفضلة فارغة',
+      wishlistEmptyDesc: 'لم تقم بإضافة أي منتجات إلى المفضلة بعد.',
       browseProducts: 'تصفح المنتجات',
       moveToCart: 'نقل إلى السلة',
       moveAllToCart: 'نقل الكل إلى السلة',
-      removeFromWishlist: 'إزالة من قائمة الأمنيات',
-      clearWishlist: 'مسح قائمة الأمنيات',
-      clearWishlistConfirm: 'هل أنت متأكد من حذف جميع المنتجات من قائمة الأمنيات؟',
+      removeFromWishlist: 'إزالة من المفضلة',
+      clearWishlist: 'مسح المفضلة',
+      clearWishlistConfirm: 'هل أنت متأكد من حذف جميع المنتجات من المفضلة؟',
       addedToCart: 'تمت الإضافة إلى السلة',
-      removedFromWishlist: 'تمت الإزالة من قائمة الأمنيات'
+      removedFromWishlist: 'تمت الإزالة من المفضلة'
     },
     en: {
       // Hero section

@@ -28,13 +28,13 @@ export class Wishlist implements OnInit, OnDestroy {
   // Translations
   translations = {
     ar: {
-      wishlist: 'قائمة الأمنيات',
+      wishlist: 'المفضلة',
       wishlistDesc: 'تصفح المنتجات التي قمت بحفظها للشراء لاحقاً',
-      emptyTitle: 'قائمة الأمنيات فارغة',
-      emptyDesc: 'أضف المنتجات إلى قائمة الأمنيات للاحتفاظ بها في مكان واحد',
+      emptyTitle: 'المفضلة فارغة',
+      emptyDesc: 'أضف المنتجات إلى المفضلة للاحتفاظ بها في مكان واحد',
       browseProducts: 'تصفح المنتجات',
       moveAllToCart: 'نقل جميع العناصر إلى السلة',
-      clearWishlist: 'مسح قائمة الأمنيات',
+      clearWishlist: 'مسح المفضلة',
       addedAt: 'تمت الإضافة في',
       price: 'السعر',
       goToProduct: 'عرض المنتج',

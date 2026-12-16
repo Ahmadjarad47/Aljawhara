@@ -51,7 +51,7 @@ export class Footer implements OnInit, OnDestroy {
       // Customer Service
       myAccount: 'حسابي',
       orderTracking: 'تتبع الطلب',
-      wishlist: 'قائمة الأمنيات',
+      wishlist: 'المفضلة',
       returnsExchanges: 'الإرجاع والاستبدال',
       // Company Info
       careers: 'الوظائف',

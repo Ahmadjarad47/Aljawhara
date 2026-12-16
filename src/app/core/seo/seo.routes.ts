@@ -65,7 +65,7 @@ export const SEO = {
       en: 'Which cookies the Aljawhara store uses, why, and how you can control them.',
     },
   },
-  wishlist: { title: { ar: 'قائمة الأمنيات', en: 'Wishlist' }, noindex: true },
+  wishlist: { title: { ar: 'المفضلة', en: 'Wishlist' }, noindex: true },
   cart: { title: { ar: 'سلة التسوق', en: 'Shopping cart' }, noindex: true },
   checkout: { title: { ar: 'إتمام الطلب', en: 'Checkout' }, noindex: true },
   auth: { title: { ar: 'حسابي', en: 'My account' }, noindex: true },
