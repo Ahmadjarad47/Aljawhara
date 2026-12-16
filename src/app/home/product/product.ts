@@ -1,11 +1,10 @@
 import { Component, OnInit, OnDestroy, DestroyRef, PLATFORM_ID, inject, signal, computed, effect } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { Router, ActivatedRoute, RouterLink } from '@angular/router';
+import { Router, ActivatedRoute, RouterLink, Params } from '@angular/router';
 import { ProductService, ProductFilters, ProductResponse } from './product-service';
 import { CategoryDto, ProductSummaryDto, SubCategoryDto } from './product.models';
-import { Observable, map, catchError, of, Subscription, tap } from 'rxjs';
+import { Observable, map, catchError, of, Subscription, tap, Subject, debounceTime, switchMap } from 'rxjs';
 import { SeoService } from '../../core/seo/seo.service';
 import { breadcrumbList, productItemList, webPage } from '../../core/seo/seo.schema';
 import { SITE, absoluteUrl } from '../../core/seo/seo.config';
@@ -13,11 +12,6 @@ import { CartService } from '../../core/service/cart-service';
 import { WishlistService } from '../../core/service/wishlist-service';
 import { ToastService } from '../../services/toast.service';
 import { ToastComponent } from '../../core/components/toast/toast.component';
-
-export interface RatingOption {
-  value: number;
-  count: number;
-}
 
 export interface PriceRange {
   min: number | null;
@@ -30,9 +24,40 @@ export interface Filters {
   newArrival: boolean;
 }
 
+/** Sorts the server supports (ProductRepository.GetProductsAsync); anything else falls back to newest. */
+export type ProductSort = 'newest' | 'bestDiscount' | 'highRating' | 'oldest';
+const SORTS: readonly ProductSort[] = ['newest', 'bestDiscount', 'highRating', 'oldest'];
+/** Older links still in the wild (header, shared URLs) mapped to the closest supported sort. */
+const SORT_ALIASES: Record<string, ProductSort> = { mostRating: 'highRating' };
+
+export type FilterToggle = keyof Filters;
+
+/** Everything the phone filter sheet edits before "show results" applies it. */
+export interface SheetDraft extends Filters {
+  categoryId: number | null;
+  min: number | null;
+  max: number | null;
+  sortBy: ProductSort;
+}
+
+/** A filter shown above the results, with the query-string change that removes it. */
+export interface AppliedFilter {
+  id: string;
+  label: string;
+  clear: Params;
+}
+
+export const PRICE_PRESETS: ReadonlyArray<PriceRange> = [
+  { min: null, max: 0.5 },
+  { min: 0.5, max: 1 },
+  { min: 1, max: 3 },
+  { min: 3, max: null },
+];
+
+
 @Component({
   selector: 'app-product',
-  imports: [CommonModule, FormsModule, ToastComponent, RouterLink],
+  imports: [CommonModule, ToastComponent, RouterLink],
   templateUrl: './product.html',
   styleUrl: './product.css'
 })
@@ -91,6 +116,34 @@ export class Product implements OnInit, OnDestroy {
       newArrivals: 'وصل حديثاً',
       sortBy: 'ترتيب حسب',
       clearAllFilters: 'مسح جميع الفلاتر',
+      // Filter bar
+      home: 'الرئيسية',
+      category: 'الفئة',
+      allCategories: 'كل الفئات',
+      all: 'الكل',
+      price: 'السعر',
+      kwd: 'د.ك',
+      from: 'من',
+      under: 'أقل من',
+      over: 'أكثر من',
+      discounted: 'عليه خصم',
+      newOnly: 'جديد',
+      searchFor: 'بحث',
+      clearAll: 'مسح الكل',
+      removeFilter: 'إزالة',
+      filter: 'فلترة',
+      filterAndSort: 'فلترة وترتيب',
+      availabilityOffers: 'التوفر والعروض',
+      newLast30: 'جديد (آخر 30 يوم)',
+      cancel: 'إلغاء',
+      show: 'عرض',
+      productUnit: 'منتج',
+      previousPage: 'الصفحة السابقة',
+      nextPage: 'الصفحة التالية',
+      sort_newest: 'الأحدث',
+      sort_bestDiscount: 'أكبر خصم',
+      sort_highRating: 'الأعلى تقييماً',
+      sort_oldest: 'الأقدم',
       // Sort options
       newestFirst: 'الأحدث أولاً',
       oldestFirst: 'الأقدم أولاً',
@@ -158,6 +211,34 @@ export class Product implements OnInit, OnDestroy {
       newArrivals: 'New Arrivals',
       sortBy: 'Sort By',
       clearAllFilters: 'Clear All Filters',
+      // Filter bar
+      home: 'Home',
+      category: 'Category',
+      allCategories: 'All categories',
+      all: 'All',
+      price: 'Price',
+      kwd: 'KWD',
+      from: 'From',
+      under: 'Under',
+      over: 'Over',
+      discounted: 'Discounted',
+      newOnly: 'New',
+      searchFor: 'Search',
+      clearAll: 'Clear all',
+      removeFilter: 'Remove',
+      filter: 'Filter',
+      filterAndSort: 'Filter & sort',
+      availabilityOffers: 'Availability & offers',
+      newLast30: 'New (last 30 days)',
+      cancel: 'Cancel',
+      show: 'Show',
+      productUnit: 'products',
+      previousPage: 'Previous page',
+      nextPage: 'Next page',
+      sort_newest: 'Newest',
+      sort_bestDiscount: 'Biggest discount',
+      sort_highRating: 'Top rated',
+      sort_oldest: 'Oldest',
       // Sort options
       newestFirst: 'Newest First',
       oldestFirst: 'Oldest First',
@@ -237,20 +318,59 @@ export class Product implements OnInit, OnDestroy {
   pageSize = signal(20);
   totalCount = signal(0);
   
-  // Search and filter signals
+  // Search and filter state. The page address is the single source of truth: the UI writes
+  // changes into the query string (updateQuery) and applyQueryParams() reads them back here.
   searchQuery = signal('');
-  viewMode = signal<'list' | 'grid'>('list');
   selectedCategories = signal<number[]>([]);
   selectedSubCategories = signal<number[]>([]);
-  selectedRating = signal(0);
   priceRange = signal<PriceRange>({ min: null, max: null });
-  sortBy = signal('newest');
+  sortBy = signal<ProductSort>('newest');
   filters = signal<Filters>({
     inStock: false,
     onSale: false,
     newArrival: false
   });
   bestDiscount = signal(false);
+
+  readonly sorts = SORTS;
+  readonly pricePresets = PRICE_PRESETS;
+
+  // Desktop panels and the phone sheet edit drafts; nothing reaches the address until applied.
+  isCategoryMenuOpen = signal(false);
+  isPricePanelOpen = signal(false);
+  priceDraft = signal<PriceRange>({ min: null, max: null });
+  isSheetOpen = signal(false);
+  sheetDraft = signal<SheetDraft>(this.emptyDraft());
+  /** Number of results the open panel or sheet would show; null while unknown. */
+  previewCount = signal<number | null>(null);
+  private readonly previewRequests = new Subject<ProductFilters | null>();
+
+  /** "Discounted" covers both the toggle (onSale) and the header's Offers link (bestDiscount). */
+  readonly isDiscounted = computed(() => this.filters().onSale || this.bestDiscount());
+
+  /** Categories offered in the bar and the sheet: active ones that have products. */
+  readonly shopCategories = computed(() =>
+    this.categoryList().filter(category => category.isActive !== false && category.productCount > 0));
+
+  readonly selectedCategory = computed(() => {
+    const id = this.selectedCategories()[0] ?? this.currentSubCategory()?.parent.id;
+    return id === undefined ? undefined : this.categoryList().find(category => category.id === id);
+  });
+
+  /** Filters shown above the results by name, each removable on its own. */
+  readonly appliedFilters = computed<AppliedFilter[]>(() => {
+    const applied: AppliedFilter[] = [];
+    const search = this.searchQuery().trim();
+    if (search) applied.push({ id: 'search', label: `${this.t('searchFor')}: ${search}`, clear: { search: null } });
+    const price = this.priceRange();
+    if (price.min !== null || price.max !== null) {
+      applied.push({ id: 'price', label: `${this.t('price')}: ${this.priceLabel(price)}`, clear: { minPrice: null, maxPrice: null } });
+    }
+    if (this.filters().inStock) applied.push({ id: 'inStock', label: this.t('inStock'), clear: { inStock: null } });
+    if (this.isDiscounted()) applied.push({ id: 'onSale', label: this.t('discounted'), clear: { onSale: null, bestDiscount: null } });
+    if (this.filters().newArrival) applied.push({ id: 'newArrival', label: this.t('newOnly'), clear: { newArrival: null } });
+    return applied;
+  });
   
   // Data observables
   products$: Observable<ProductSummaryDto[]> = new Observable();
@@ -279,17 +399,6 @@ export class Product implements OnInit, OnDestroy {
   
   // Computed properties
   totalPages$ = computed(() => Math.ceil(this.totalCount() / this.pageSize()));
-  
-  // Filter options
-  ratingOptions: RatingOption[] = [
-    { value: 4, count: 0 },
-    { value: 3, count: 0 },
-    { value: 2, count: 0 },
-    { value: 1, count: 0 }
-  ];
-
-  // Math reference for template
-  Math = Math;
 
   // Toast data
   get toasts() {
@@ -304,6 +413,17 @@ export class Product implements OnInit, OnDestroy {
     });
 
     effect(() => this.applySeo());
+
+    // Result count for the open price panel or phone sheet: one tiny request, after typing stops.
+    this.previewRequests.pipe(
+      debounceTime(400),
+      switchMap(filters => filters
+        ? this.productService.getProducts({ ...filters, pageNumber: 1, pageSize: 1 }).pipe(
+            map(response => Array.isArray(response) ? response.length : (response.totalCount ?? response.TotalCount ?? 0)),
+            catchError(() => of(null)))
+        : of(null)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(count => this.previewCount.set(count));
   }
 
   /** True when the view is exactly one category or one subcategory, with no other filter. */
@@ -314,7 +434,7 @@ export class Product implements OnInit, OnDestroy {
     const price = this.priceRange();
     const refined = !!this.searchQuery().trim()
       || this.sortBy() !== 'newest' || this.bestDiscount() || f.inStock || f.onSale || f.newArrival
-      || price.min != null || price.max != null || this.selectedRating() > 0;
+      || price.min != null || price.max != null;
     const single = (categories.length === 1 && sub.length === 0)
       || (sub.length === 1 && categories.length === 0)
       || (categories.length === 0 && sub.length === 0);
@@ -467,55 +587,246 @@ export class Product implements OnInit, OnDestroy {
     this.loadCategories();
     this.loadSubCategories();
     
-    // Read query params from route
-    this.activatedRoute.queryParams.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
-      // Handle search parameter
-      if (params['search'] && params['search'] !== this.searchQuery()) {
-        this.searchQuery.set(params['search']);
-        this.currentPage.set(1);
-      } else if (!params['search'] && this.searchQuery()) {
-        this.searchQuery.set('');
-      }
-      
-      // Handle sortBy parameter (for Most Rating, Best Discount, etc.)
-      if (params['sortBy']) {
-        const validSortOptions = ['newest', 'oldest', 'highRating', 'lowRating', 'mostRating', 'bestDiscount'];
-        if (validSortOptions.includes(params['sortBy'])) {
-          this.sortBy.set(params['sortBy']);
-          this.currentPage.set(1);
-        }
-      }
-      
-      // Category / subcategory come from the URL, so each has a shareable,
-      // indexable address (/product?categoryId=7, /product?subCategoryId=32).
-      // A new URL replaces the previous one's selection.
-      const categoryId = parseInt(params['categoryId'], 10);
-      const subCategoryId = parseInt(params['subCategoryId'], 10);
-      if (!isNaN(subCategoryId)) {
-        this.selectedSubCategories.set([subCategoryId]);
-        this.selectedCategories.set(!isNaN(categoryId) ? [categoryId] : []);
-        this.currentPage.set(1);
-      } else if (!isNaN(categoryId)) {
-        this.selectedCategories.set([categoryId]);
-        this.selectedSubCategories.set([]);
-        this.currentPage.set(1);
-      }
-      
-      // Handle bestDiscount parameter
-      if (params['bestDiscount'] === 'true') {
-        this.bestDiscount.set(true);
-        if (!this.sortBy().includes('bestDiscount')) {
-          this.sortBy.set('bestDiscount');
-        }
-        this.currentPage.set(1);
-      }
-      
-      // Handle onSale parameter (keep for backward compatibility)
-      if (params['onSale'] === 'true') {
-        this.filters.set({ ...this.filters(), onSale: true });
-        this.currentPage.set(1);
-      }
+    // The address is the source of truth for every filter (shareable, back button, crawlable).
+    this.activatedRoute.queryParams.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => this.applyQueryParams(params));
+  }
+
+  /** The address as last read, and the address requested but not arrived yet (see updateQuery). */
+  private currentQuery: Params = {};
+  private pendingQuery: Params | null = null;
+
+  /** Sets every filter from the query string; anything the address no longer has goes back to its default. */
+  private applyQueryParams(params: Params): void {
+    this.currentQuery = this.normalizeQuery(params);
+    if (this.pendingQuery && this.sameQuery(this.pendingQuery, this.currentQuery)) this.pendingQuery = null;
+    const number = (key: string): number | null => {
+      const value = parseFloat(params[key]);
+      return Number.isFinite(value) ? value : null;
+    };
+    const id = (key: string): number | null => {
+      const value = parseInt(params[key], 10);
+      return Number.isNaN(value) ? null : value;
+    };
+    const flag = (key: string) => params[key] === 'true' || params[key] === true;
+
+    this.searchQuery.set(typeof params['search'] === 'string' ? params['search'] : '');
+    // Category / subcategory give each view its own indexable address (/product?categoryId=7).
+    const categoryId = id('categoryId');
+    const subCategoryId = id('subCategoryId');
+    this.selectedSubCategories.set(subCategoryId === null ? [] : [subCategoryId]);
+    this.selectedCategories.set(categoryId === null ? [] : [categoryId]);
+    this.priceRange.set({ min: number('minPrice'), max: number('maxPrice') });
+    this.filters.set({ inStock: flag('inStock'), onSale: flag('onSale'), newArrival: flag('newArrival') });
+    this.bestDiscount.set(flag('bestDiscount'));
+    const sort = String(params['sortBy'] ?? '');
+    this.sortBy.set(SORT_ALIASES[sort] ?? (SORTS.includes(sort as ProductSort) ? sort as ProductSort : 'newest'));
+    const pageNumber = id('page');
+    this.currentPage.set(pageNumber !== null && pageNumber > 1 ? pageNumber : 1);
+  }
+
+  /**
+   * Writes filter changes into the address; null removes a key. Filter changes start again at page 1.
+   * Each change builds on the newest address requested, not only the one already arrived: two quick
+   * clicks would otherwise both start from the old address and the second would drop the first.
+   */
+  updateQuery(patch: Params, resetPage = true): void {
+    const base = this.pendingQuery ?? this.currentQuery;
+    this.navigateToQuery({ ...base, ...patch, ...(resetPage ? { page: null } : {}) });
+  }
+
+  private navigateToQuery(query: Params): void {
+    const next = this.normalizeQuery(query);
+    this.pendingQuery = next;
+    this.router.navigate([], { relativeTo: this.activatedRoute, queryParams: next })
+      .then(done => { if (!done && this.pendingQuery === next) this.pendingQuery = null; },
+            () => { if (this.pendingQuery === next) this.pendingQuery = null; });
+  }
+
+  /** Query values as the address holds them: strings only, empty/null/false dropped. */
+  private normalizeQuery(query: Params): Params {
+    const normalized: Params = {};
+    for (const [key, value] of Object.entries(query)) {
+      if (value === null || value === undefined || value === '' || value === false) continue;
+      normalized[key] = String(value);
+    }
+    return normalized;
+  }
+
+  private sameQuery(a: Params, b: Params): boolean {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(key => a[key] === b[key]);
+  }
+
+  setToggle(toggle: FilterToggle, on: boolean): void {
+    // The header's Offers link uses bestDiscount; switching "discounted" off clears both.
+    this.updateQuery(toggle === 'onSale' && !on ? { onSale: null, bestDiscount: null } : { [toggle]: on ? true : null });
+  }
+
+  setSort(sort: ProductSort): void {
+    this.updateQuery({ sortBy: sort === 'newest' ? null : sort });
+  }
+
+  selectCategory(categoryId: number | null): void {
+    this.isCategoryMenuOpen.set(false);
+    this.updateQuery({ categoryId, subCategoryId: null });
+  }
+
+  removeFilter(filter: AppliedFilter): void {
+    this.updateQuery(filter.clear);
+  }
+
+  toggleCategoryMenu(): void {
+    this.isCategoryMenuOpen.update(open => !open);
+    this.isPricePanelOpen.set(false);
+  }
+
+  /** Closes whichever filter-bar panel is open (outside click, Escape). */
+  closePanels(): void {
+    this.isCategoryMenuOpen.set(false);
+    this.isPricePanelOpen.set(false);
+    this.previewRequests.next(null);
+  }
+
+  editSheetPrice(field: 'min' | 'max', value: string): void {
+    const parsed = parseFloat(value);
+    this.editSheet({ [field]: Number.isFinite(parsed) && parsed >= 0 ? parsed : null });
+  }
+
+  // Desktop price panel
+  togglePricePanel(): void {
+    const open = !this.isPricePanelOpen();
+    this.isPricePanelOpen.set(open);
+    this.isCategoryMenuOpen.set(false);
+    if (open) {
+      this.priceDraft.set({ ...this.priceRange() });
+      this.requestPreview({ min: this.priceRange().min, max: this.priceRange().max });
+    }
+  }
+
+  setPriceDraft(field: keyof PriceRange, value: string): void {
+    const parsed = parseFloat(value);
+    this.priceDraft.update(draft => ({ ...draft, [field]: Number.isFinite(parsed) && parsed >= 0 ? parsed : null }));
+    this.requestPreview(this.priceDraft());
+  }
+
+  choosePricePreset(preset: PriceRange): void {
+    this.priceDraft.set({ ...preset });
+    this.requestPreview(preset);
+  }
+
+  applyPriceDraft(): void {
+    const { min, max } = this.orderedPrice(this.priceDraft());
+    this.isPricePanelOpen.set(false);
+    this.updateQuery({ minPrice: min, maxPrice: max });
+  }
+
+  clearPrice(): void {
+    this.isPricePanelOpen.set(false);
+    this.updateQuery({ minPrice: null, maxPrice: null });
+  }
+
+  // Phone filter sheet: a draft of everything, applied by "show results"
+  openSheet(): void {
+    const price = this.priceRange();
+    this.sheetDraft.set({
+      ...this.filters(),
+      onSale: this.isDiscounted(),
+      categoryId: this.selectedCategory()?.id ?? null,
+      min: price.min,
+      max: price.max,
+      sortBy: this.sortBy(),
     });
+    this.isSheetOpen.set(true);
+    this.requestPreview(this.sheetDraft());
+  }
+
+  closeSheet(): void {
+    this.isSheetOpen.set(false);
+    this.previewRequests.next(null);
+  }
+
+  editSheet(patch: Partial<SheetDraft>): void {
+    this.sheetDraft.update(draft => ({ ...draft, ...patch }));
+    this.requestPreview(this.sheetDraft());
+  }
+
+  resetSheet(): void {
+    this.editSheet({ ...this.emptyDraft(), categoryId: this.sheetDraft().categoryId });
+  }
+
+  applySheet(): void {
+    const draft = this.sheetDraft();
+    const { min, max } = this.orderedPrice(draft);
+    const categoryChanged = draft.categoryId !== (this.selectedCategory()?.id ?? null);
+    this.isSheetOpen.set(false);
+    this.updateQuery({
+      ...(categoryChanged ? { categoryId: draft.categoryId, subCategoryId: null } : {}),
+      minPrice: min,
+      maxPrice: max,
+      inStock: draft.inStock || null,
+      onSale: draft.onSale || null,
+      bestDiscount: null,
+      newArrival: draft.newArrival || null,
+      sortBy: draft.sortBy === 'newest' ? null : draft.sortBy,
+    });
+  }
+
+  /** Shows "N products" for a draft: the current view with the draft's changes on top. */
+  private requestPreview(draft: Partial<SheetDraft> & PriceRange): void {
+    if (!this.isBrowser) return;
+    const { min, max } = this.orderedPrice(draft);
+    const base = this.filters$();
+    this.previewCount.set(null);
+    this.previewRequests.next({
+      ...base,
+      categoryId: 'categoryId' in draft ? (draft.categoryId ?? undefined) : base.categoryId,
+      subCategoryId: 'categoryId' in draft && draft.categoryId !== (this.selectedCategory()?.id ?? null) ? undefined : base.subCategoryId,
+      minPrice: min ?? undefined,
+      maxPrice: max ?? undefined,
+      inStock: 'inStock' in draft ? (draft.inStock || undefined) : base.inStock,
+      onSale: 'onSale' in draft ? (draft.onSale || undefined) : base.onSale,
+      bestDiscount: 'onSale' in draft ? undefined : base.bestDiscount,
+      newArrival: 'newArrival' in draft ? (draft.newArrival || undefined) : base.newArrival,
+    });
+  }
+
+  private emptyDraft(): SheetDraft {
+    return { categoryId: null, min: null, max: null, inStock: false, onSale: false, newArrival: false, sortBy: 'newest' };
+  }
+
+  /** Swaps a reversed range so "from 3 to 1" still means 1–3. */
+  private orderedPrice(range: PriceRange): PriceRange {
+    const { min, max } = range;
+    return min !== null && max !== null && min > max ? { min: max, max: min } : { min, max };
+  }
+
+  isPresetActive(preset: PriceRange, range: PriceRange): boolean {
+    return preset.min === range.min && preset.max === range.max;
+  }
+
+  /** Kuwaiti dinar with its three decimals: 0.5 → "0.500". */
+  formatPrice(value: number): string {
+    return value.toFixed(3);
+  }
+
+  priceLabel(range: PriceRange): string {
+    const { min, max } = range;
+    const kwd = this.t('kwd');
+    if (min !== null && max !== null) return `${this.formatPrice(min)} – ${this.formatPrice(max)} ${kwd}`;
+    if (min !== null) return `${this.t('over')} ${this.formatPrice(min)} ${kwd}`;
+    if (max !== null) return `${this.t('under')} ${this.formatPrice(max)} ${kwd}`;
+    return '';
+  }
+
+  sortLabel(sort: ProductSort): string {
+    return this.t(`sort_${sort}`);
+  }
+
+  discountPercent(product: ProductSummaryDto): number {
+    return product.oldPrice > product.newPrice && product.oldPrice > 0
+      ? Math.round((1 - product.newPrice / product.oldPrice) * 100)
+      : 0;
   }
 
   loadProducts(filters: ProductFilters) {
@@ -589,70 +900,12 @@ export class Product implements OnInit, OnDestroy {
     );
   }
 
-  // Search functionality
-  onSearchChange() {
-    this.currentPage.set(1);
-  }
-
-  // View mode toggle
-  setViewMode(mode: 'list' | 'grid') {
-    this.viewMode.set(mode);
-  }
-
-  // Category filtering
-  toggleCategory(categoryId: number) {
-    const current = this.selectedCategories();
-    const index = current.indexOf(categoryId);
-    if (index > -1) {
-      this.selectedCategories.set(current.filter(id => id !== categoryId));
-    } else {
-      this.selectedCategories.set([...current, categoryId]);
-    }
-    this.currentPage.set(1);
-  }
-
-  // Subcategory filtering
-  toggleSubCategory(subCategoryId: number) {
-    const current = this.selectedSubCategories();
-    const index = current.indexOf(subCategoryId);
-    if (index > -1) {
-      this.selectedSubCategories.set(current.filter(id => id !== subCategoryId));
-    } else {
-      this.selectedSubCategories.set([...current, subCategoryId]);
-    }
-    this.currentPage.set(1);
-  }
-
-  // Price range filtering
-  onPriceRangeChange() {
-    // Debounce or apply immediately
-  }
-
-  applyPriceFilter() {
-    this.currentPage.set(1);
-  }
-
-  clearPriceFilter() {
-    this.priceRange.set({ min: null, max: null });
-    this.currentPage.set(1);
-  }
-
-  // Rating filtering
-  onRatingChange() {
-    this.currentPage.set(1);
-  }
-
-  // Sort functionality
-  onSortChange() {
-    this.currentPage.set(1);
-  }
-
-  // Pagination
+  // Pagination (the page number lives in the address, so back/forward and shared links keep it)
   goToPage(page: number) {
     const totalPages = this.totalPages$();
-    if (page >= 1 && page <= totalPages) {
-      this.currentPage.set(page);
-    }
+    if (page < 1 || page > totalPages || page === this.currentPage()) return;
+    this.updateQuery({ page: page > 1 ? page : null }, false);
+    if (this.isBrowser) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   getPageNumbers(): (number | string)[] {
@@ -692,41 +945,12 @@ export class Product implements OnInit, OnDestroy {
     return pages;
   }
 
-  // Clear all filters
+  /** Removes every filter and the search, keeping the category or subcategory being browsed. */
   clearAllFilters() {
-    this.searchQuery.set('');
-    this.selectedCategories.set([]);
-    this.selectedSubCategories.set([]);
-    this.selectedRating.set(0);
-    this.priceRange.set({ min: null, max: null });
-    this.filters.set({
-      inStock: false,
-      onSale: false,
-      newArrival: false
+    this.navigateToQuery({
+      categoryId: this.selectedCategories()[0] ?? null,
+      subCategoryId: this.selectedSubCategories()[0] ?? null,
     });
-    this.sortBy.set('newest');
-    this.currentPage.set(1);
-  }
-
-  // Button animation helpers
-  addBounceClass(event: Event) {
-    const element = event.currentTarget as HTMLElement;
-    element?.classList.add('btn-bounce');
-  }
-
-  removeBounceClass(event: Event) {
-    const element = event.currentTarget as HTMLElement;
-    element?.classList.remove('btn-bounce');
-  }
-
-  addSlideClass(event: Event) {
-    const element = event.currentTarget as HTMLElement;
-    element?.classList.add('btn-slide');
-  }
-
-  removeSlideClass(event: Event) {
-    const element = event.currentTarget as HTMLElement;
-    element?.classList.remove('btn-slide');
   }
 
   // Product actions
@@ -803,17 +1027,6 @@ export class Product implements OnInit, OnDestroy {
 
   getProductsLength(): number {
     return this.totalCount();
-  }
-
-  updatePriceRange(field: 'min' | 'max', value: number | null) {
-    const current = this.priceRange();
-    this.priceRange.set({ ...current, [field]: value });
-    this.onPriceRangeChange();
-  }
-
-  updateFilter(field: keyof Filters, value: boolean) {
-    const current = this.filters();
-    this.filters.set({ ...current, [field]: value });
   }
 
   // Toast methods

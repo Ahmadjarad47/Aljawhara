@@ -1,116 +1,51 @@
 <div class="product-theme">
-<div class="drawer lg:drawer-open min-h-screen bg-base-200">
-  <input id="filters-drawer" type="checkbox" class="drawer-toggle" />
-  
-  <div class="drawer-content flex flex-col">
-    <!-- Header Section -->
-    <div class="bg-base-100 shadow-sm border-b border-base-300 sticky top-0 ">
-      <div class="container mx-auto px-4 py-6">
-        <!-- Mobile Header -->
-        <div class="lg:hidden space-y-3">
-          <!-- Title Row -->
-          <div class="flex items-center gap-2">
-           
-            <h1 class="text-xl font-bold" style="color: #054239;">{{ pageHeading() }}</h1>
-          </div>
-          
-          <!-- Search Row -->
-          <div class="flex items-center gap-2">
-            <label class="input input-bordered input-sm flex items-center gap-2 flex-1">
-              <svg class="w-4 h-4 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-              </svg>
-              <input type="text"
-                     class="grow"
-                     [placeholder]="t('searchProducts')"
-                     [ngModel]="searchQuery()"
-                     (ngModelChange)="searchQuery.set($event); onSearchChange()">
-            </label>
-            <label for="filters-drawer" class="btn btn-sm btn-primary drawer-button btn-square" [attr.aria-label]="t('filters')">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path>
-              </svg>
-            </label>
-          </div>
-          
-          <!-- View Toggle Row -->
-          <div class="flex justify-end">
-            <div class="btn-group btn-group-sm">
-              <button class="btn" [class.btn-active]="viewMode() === 'list'" (click)="setViewMode('list')" [attr.aria-label]="t('products') + ' list view'">
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"></path>
-                </svg>
-              </button>
-              <button class="btn" [class.btn-active]="viewMode() === 'grid'" (click)="setViewMode('grid')" [attr.aria-label]="t('products') + ' grid view'">
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
-       
-        <!-- Desktop Header -->
-        <div class="hidden lg:flex lg:items-center lg:justify-between gap-6">
-          <!-- Left Section: Title -->
-          <div class="flex-shrink-0">
-            <h1 class="text-3xl font-bold" style="color: #054239;">{{ pageHeading() }}</h1>
-            <p class="mt-1" style="color: rgba(22, 22, 22, 0.75); font-weight: 500;">{{ pageIntro() }}</p>
-          </div>
-          <!-- Right Section: Search and View Toggle -->
-          <div class="flex items-center gap-4 flex-1 justify-end">
-            <div class="form-control max-w-md w-full">
-              <div class="input-group">
-                <input type="text" [placeholder]="t('searchProducts')" 
-                       class="input input-bordered" 
-                       [ngModel]="searchQuery()"
-                       (ngModelChange)="searchQuery.set($event); onSearchChange()">
-                <button class="btn btn-square btn-primary">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                  </svg>
-                </button>
-                
-              </div>
-            </div>
-            <div class="btn-group">
-              <button class="btn btn-sm" [class.btn-active]="viewMode() === 'list'" (click)="setViewMode('list')">
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"></path>
-                </svg>
-              </button>
-              <button class="btn btn-sm" [class.btn-active]="viewMode() === 'grid'" (click)="setViewMode('grid')">
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path>
-                </svg>
-              </button>
-            </div>
-          </div>
-        </div>
+  <main class="catalog">
+    <!-- Heading: where you are, what this is, how many products -->
+    <header class="catalog__head">
+      <nav class="crumbs" aria-label="breadcrumb">
+        <a routerLink="/">{{ t('home') }}</a>
+        <span aria-hidden="true">‹</span>
+        @if (selectedCategory(); as category) {
+          <a routerLink="/product">{{ t('products') }}</a>
+          <span aria-hidden="true">‹</span>
+          @if (currentSubCategory(); as current) {
+            <a [routerLink]="['/product']" [queryParams]="{ categoryId: current.parent.id }">{{ getCategoryName(current.parent) }}</a>
+            <span aria-hidden="true">‹</span>
+            <span aria-current="page">{{ getCategoryName(current.sub) }}</span>
+          } @else {
+            <span aria-current="page">{{ getCategoryName(category) }}</span>
+          }
+        } @else {
+          <span aria-current="page">{{ t('products') }}</span>
+        }
+      </nav>
+      <div class="catalog__title">
+        <h1>{{ pageHeading() }}</h1>
+        @if (!isLoading() && !errorMessage()) {
+          <span class="catalog__count">{{ getProductsLength() }} {{ t('productUnit') }}</span>
+        }
       </div>
-    </div>
+      <p class="catalog__intro">{{ pageIntro() }}</p>
+    </header>
 
     <!-- Subcategory links: real <a href> so search engines can reach every subcategory page. -->
     @if (subCategoryLinks().length) {
-      <nav class="container mx-auto px-4 pt-4" [attr.aria-label]="t('subCategories')">
-        <ul class="flex gap-2 overflow-x-auto pb-1 list-none m-0 p-0">
-          @if (currentSubCategory(); as current) {
-            <li class="shrink-0">
-              <a class="btn btn-sm btn-ghost border border-base-300 rounded-full"
-                 [routerLink]="['/product']" [queryParams]="{ categoryId: current.parent.id }">
-                {{ getCategoryName(current.parent) }}
+      <nav class="subnav" [attr.aria-label]="t('subCategories')">
+        <ul>
+          @if (selectedCategory(); as parent) {
+            <li>
+              <a class="subnav__link" [class.is-on]="!currentSubCategory()" [attr.aria-current]="!currentSubCategory() ? 'page' : null"
+                 [routerLink]="['/product']" [queryParams]="{ categoryId: parent.id }">
+                {{ t('all') }} <small>{{ parent.productCount }}</small>
               </a>
             </li>
           }
           @for (sub of subCategoryLinks(); track sub.id) {
-            <li class="shrink-0">
-              <a class="btn btn-sm rounded-full border"
-                 [class.btn-primary]="currentSubCategory()?.sub?.id === sub.id"
-                 [class.btn-ghost]="currentSubCategory()?.sub?.id !== sub.id"
+            <li>
+              <a class="subnav__link" [class.is-on]="currentSubCategory()?.sub?.id === sub.id"
                  [attr.aria-current]="currentSubCategory()?.sub?.id === sub.id ? 'page' : null"
                  [routerLink]="['/product']" [queryParams]="{ subCategoryId: sub.id }">
-                {{ getCategoryName(sub) }}
-                <span class="badge badge-sm badge-ghost">{{ sub.productCount }}</span>
+                {{ getCategoryName(sub) }} <small>{{ sub.productCount }}</small>
               </a>
             </li>
           }
@@ -118,888 +53,265 @@
       </nav>
     }
 
-    <div class="container mx-auto px-2 py-6 flex-1">
-      <div class="flex flex-col lg:flex-row gap-6">
-        <!-- Desktop Left Sidebar - Hidden on Mobile -->
-        <div class="hidden lg:block lg:w-80 lg:flex-shrink-0">
-        <div class="bg-base-100 rounded-box shadow-sm border border-base-300 p-6 sticky top-6">
-          <h2 class="text-xl font-semibold mb-6" style="color: #054239;">{{t('filters')}}</h2>
-          
-          <!-- Category Filter -->
-          <div class="collapse collapse-arrow bg-base-200 mb-4">
-            <input type="checkbox" class="collapse-toggle" />
-            <div class="collapse-title text-sm font-medium">
-              {{t('categories')}}
-            </div>
-            <div class="collapse-content">
-              <div class="space-y-2">
-                @for (category of categories$ | async; track category.id) {
-                  <label class="flex items-center gap-3 cursor-pointer">
-                    <input type="checkbox" 
-                           class="checkbox checkbox-sm checkbox-primary" 
-                           [checked]="selectedCategories().includes(category.id)"
-                           (change)="toggleCategory(category.id)">
-                    <span class="text-sm">{{ getCategoryName(category) }}</span>
-                    <span class="badge badge-ghost badge-sm">{{ category.productCount }}</span>
-                  </label>
-                }
-              </div>
-            </div>
+    <!-- Filter bar (tablet and up): every filter in view, panels open on click -->
+    <div class="filterbar" role="toolbar" [attr.aria-label]="t('filters')">
+      <div class="fb-item">
+        <button type="button" class="fbtn" [class.is-on]="!!selectedCategory()" (click)="toggleCategoryMenu()"
+                aria-haspopup="true" [attr.aria-expanded]="isCategoryMenuOpen()">
+          {{ t('category') }}: {{ selectedCategory() ? getCategoryName(selectedCategory()!) : t('allCategories') }}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        @if (isCategoryMenuOpen()) {
+          <div class="fpanel fpanel--list" (keydown.escape)="closePanels()">
+            <button type="button" class="fpanel__opt" [class.is-on]="!selectedCategory()" (click)="selectCategory(null)">{{ t('allCategories') }}</button>
+            @for (category of shopCategories(); track category.id) {
+              <button type="button" class="fpanel__opt" [class.is-on]="selectedCategory()?.id === category.id" (click)="selectCategory(category.id)">
+                {{ getCategoryName(category) }} <small>{{ category.productCount }}</small>
+              </button>
+            }
           </div>
-
-          <!-- Subcategory Filter -->
-          <div class="collapse collapse-arrow bg-base-200 mb-4">
-            <input type="checkbox" class="collapse-toggle" />
-            <div class="collapse-title text-sm font-medium">
-              {{t('subcategories')}}
-            </div>
-            <div class="collapse-content">
-              <div class="space-y-2">
-                @for (subCategory of subCategories$ | async; track subCategory.id) {
-                  <label class="flex items-center gap-3 cursor-pointer">
-                    <input type="checkbox" 
-                           class="checkbox checkbox-sm checkbox-primary" 
-                           [checked]="selectedSubCategories().includes(subCategory.id)"
-                           (change)="toggleSubCategory(subCategory.id)">
-                    <span class="text-sm">{{ getCategoryName(subCategory) }}</span>
-                    <span class="badge badge-ghost badge-sm">{{ subCategory.productCount }}</span>
-                  </label>
-                }
-              </div>
-            </div>
-          </div>
-
-          <!-- Price Range Filter -->
-          <div class="collapse collapse-arrow bg-base-200 mb-4">
-            <input type="checkbox" class="collapse-toggle" />
-            <div class="collapse-title text-sm font-medium">
-              {{t('priceRange')}}
-            </div>
-            <div class="collapse-content">
-              <div class="space-y-4">
-                <div class="flex items-center gap-2">
-                  <input type="number" 
-                         [placeholder]="t('min')" 
-                         class="input input-sm input-bordered flex-1"
-                         [ngModel]="priceRange().min"
-                         (ngModelChange)="updatePriceRange('min', $event)">
-                  <span class="text-sm">{{t('to')}}</span>
-                  <input type="number" 
-                         [placeholder]="t('max')" 
-                         class="input input-sm input-bordered flex-1"
-                         [ngModel]="priceRange().max"
-                         (ngModelChange)="updatePriceRange('max', $event)">
-                </div>
-                <div class="flex gap-2">
-                  <button class="btn btn-sm btn-primary flex-1" style="color: var(--color-primary-content);" (click)="applyPriceFilter()">{{t('apply')}}</button>
-                  <button class="btn btn-sm btn-ghost" (click)="clearPriceFilter()">{{t('clear')}}</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Rating Filter -->
-          <div class="collapse collapse-arrow bg-base-200 mb-4">
-            <input type="checkbox" class="collapse-toggle" />
-            <div class="collapse-title text-sm font-medium">
-              {{t('rating')}}
-            </div>
-            <div class="collapse-content">
-              <div class="space-y-2">
-                @for (rating of ratingOptions; track rating.value) {
-                  <label class="flex items-center gap-3 cursor-pointer">
-                    <input type="radio" 
-                           name="rating" 
-                           class="radio radio-sm radio-primary" 
-                           [value]="rating.value"
-                           [ngModel]="selectedRating()"
-                           (ngModelChange)="selectedRating.set($event); onRatingChange()">
-                    <div class="flex items-center gap-1">
-                      <div class="rating rating-sm">
-                        @for (star of [1,2,3,4,5]; track star) {
-                          <input type="radio" class="mask mask-star-2 bg-warning" disabled [checked]="star <= rating.value">
-                        }
-                      </div>
-                      <span class="text-sm">{{t('andUp')}}</span>
-                    </div>
-                    <span class="badge badge-ghost badge-sm">{{ rating.count }}</span>
-                  </label>
-                }
-              </div>
-            </div>
-          </div>
-
-          <!-- Availability Filter -->
-          <div class="collapse collapse-arrow bg-base-200 mb-4">
-            <input type="checkbox" class="collapse-toggle" />
-            <div class="collapse-title text-sm font-medium">
-              {{t('availability')}}
-            </div>
-            <div class="collapse-content">
-              <div class="space-y-2">
-                <label class="flex items-center gap-3 cursor-pointer">
-                  <input type="checkbox" 
-                         class="checkbox checkbox-sm checkbox-primary" 
-                         [ngModel]="filters().inStock"
-                         (ngModelChange)="updateFilter('inStock', $event)">
-                  <span class="text-sm">{{t('inStock')}}</span>
-                </label>
-                <label class="flex items-center gap-3 cursor-pointer">
-                  <input type="checkbox" 
-                         class="checkbox checkbox-sm checkbox-primary" 
-                         [ngModel]="filters().onSale"
-                         (ngModelChange)="updateFilter('onSale', $event)">
-                  <span class="text-sm">{{t('onSale')}}</span>
-                </label>
-                <label class="flex items-center gap-3 cursor-pointer">
-                  <input type="checkbox" 
-                         class="checkbox checkbox-sm checkbox-primary" 
-                         [ngModel]="filters().newArrival"
-                         (ngModelChange)="updateFilter('newArrival', $event)">
-                  <span class="text-sm">{{t('newArrivals')}}</span>
-                </label>
-              </div>
-            </div>
-          </div>
-
-          <!-- Sort Options -->
-          <div class="collapse collapse-arrow bg-base-200 mb-4">
-            <input type="checkbox" class="collapse-toggle" />
-            <div class="collapse-title text-sm font-medium">
-              {{t('sortBy')}}
-            </div>
-            <div class="collapse-content">
-              <select class="select select-bordered select-sm w-full" [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event); onSortChange()">
-                <option value="newest">{{t('newestFirst')}}</option>
-                <option value="oldest">{{t('oldestFirst')}}</option>
-                <option value="highRating">{{t('ratingHighToLow')}}</option>
-                <option value="lowRating">{{t('ratingLowToHigh')}}</option>
-                <option value="priceAsc">{{t('priceLowToHigh')}}</option>
-                <option value="priceDesc">{{t('priceHighToLow')}}</option>
-                <option value="nameAsc">{{t('nameAZ')}}</option>
-                <option value="nameDesc">{{t('nameZA')}}</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Clear All Filters -->
-          <button class="btn btn-outline btn-sm w-full" (click)="clearAllFilters()">
-            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-            </svg>
-            {{t('clearAllFilters')}}
-          </button>
-        </div>
+        }
       </div>
 
-        <!-- Main Content Area -->
-        <div class="flex-1">
-        <!-- Results Header -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-          <div class="flex items-center gap-3 flex-wrap">
-            <h3 class="text-lg font-semibold" style="color: #161616;">
-              {{ getProductsLength() }} <span style="color: #054239;">{{t('productsFound')}}</span>
-            </h3>
-            @if (selectedCategories().length > 0) {
-              <div class="badge badge-primary badge-outline">
-                {{ selectedCategories().length }} {{t('categoriesSelected')}}
-              </div>
-            }
-            @if (selectedSubCategories().length > 0) {
-              <div class="badge badge-secondary badge-outline">
-                {{ selectedSubCategories().length }} {{t('subcategoriesSelected')}}
-              </div>
-            }
-            @if (selectedRating() > 0) {
-              <div class="badge badge-accent badge-outline">
-                {{ selectedRating() }}+ {{t('stars')}}
-              </div>
-            }
-          </div>
-          <div class="text-sm hidden sm:block" style="color: rgba(22, 22, 22, 0.7); font-weight: 500;">
-            {{t('showing')}} {{ getProductsLength() === 0 ? 0 : (getCurrentPage() - 1) * pageSize() + 1 }} - {{ Math.min(getCurrentPage() * pageSize(), getProductsLength()) }} {{t('of')}} {{ getProductsLength() }}
-          </div>
-        </div>
-
-        <!-- Loading State -->
-        @if (isLoading()) {
-          <div class="flex justify-center items-center py-12">
-            <div class="loading loading-spinner loading-lg text-primary"></div>
-          </div>
-        }
-
-        <!-- Error State -->
-        @if (categoriesError()) {
-          <p role="alert">{{ currentLanguage() === 'ar' ? 'تعذر تحميل الفئات. تحقق من اتصالك.' : 'Unable to load categories. Check your connection.' }}</p>
-        }
-        @if (errorMessage()) {
-          <div class="alert alert-error">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            <span>{{ t('failedToLoadProducts') }}</span>
-          </div>
-        }
-
-        <!-- Products List -->
-        @if (viewMode() === 'list' && !isLoading()) {
-          <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:block lg:space-y-6">
-            @for (product of products$ | async; track product.id) {
-              <div class="product-card bg-base-100 rounded-2xl border border-base-300 overflow-hidden transition-all duration-300 hidden lg:block">
-                <!-- Product Card Container -->
-                <div class="flex flex-col sm:flex-row h-full">
-                  
-                  <!-- Product Image Section -->
-                  <div class="relative w-full sm:w-80 lg:w-96 h-64 sm:h-auto bg-base-200 flex-shrink-0">
-                    <div class="img-container w-full h-full">
-                      <img [src]="product.mainImage" 
-                           [alt]="product.title"
-                           loading="lazy"
-                           (load)="$event.target.classList.add('loaded')"
-                           (error)="$event.target.classList.add('loaded')"
-                           class="w-full h-full object-cover">
-                      <div class="img-loading"></div>
-                    </div>
-                    <!-- Badges on Image -->
-                    <div class="absolute top-4 left-4 flex flex-col gap-2">
-                      @if (product.isActive) {
-                        <div class="badge badge-primary shadow-lg">{{t('active')}}</div>
-                      }
-                      @if (product.oldPrice > product.newPrice) {
-                        <div class="badge badge-secondary shadow-lg">{{t('sale')}}</div>
-                      }
-                    </div>
-                    <!-- Wishlist Button on Image -->
-                    <button class="absolute top-4 right-4 btn btn-sm btn-circle glass"
-                            [class.is-wishlisted]="product.isInWishlist"
-                            (click)="toggleWishlist(product)"
-                            [attr.aria-label]="product.isInWishlist ? t('removeFromWishlist') : t('addToWishlist')">
-                      <svg class="w-5 h-5" 
-                           fill="none" 
-                           stroke="currentColor" 
-                           viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
-                      </svg>
-                    </button>
-                  </div>
-                  
-                  <!-- Product Info Section -->
-                  <div class="flex-1 flex flex-col justify-between p-6">
-                    
-                    <!-- Top Section: Title, Category, Description -->
-                    <div>
-                      <!-- Product Title and Category -->
-                      <div class="mb-3">
-                        <h3 class="text-2xl font-bold mb-2 transition-colors cursor-pointer" 
-                            style="color: #161616;"
-                            onmouseover="this.style.color='#054239'"
-                            onmouseout="this.style.color='#161616'">
-                          {{ getProductName(product) }}
-                        </h3>
-                        <div class="flex items-center gap-2 flex-wrap">
-                          <span class="badge badge-outline">{{ currentLanguage() === 'ar' ? (product.subCategoryNameAr || product.subCategoryName) : product.subCategoryName }}</span>
-                        </div>
-                      </div>
-                      
-                      <!-- Description -->
-                      <p class="text-base-content/70 text-sm mb-4 line-clamp-2">
-                        {{ getProductDescription(product) }}
-                      </p>
-                      
-                      <!-- Rating and Stock -->
-                      <div class="flex items-center gap-4 mb-4">
-                        @if (product.averageRating > 0) {
-                          <div class="flex items-center gap-2">
-                            <div class="rating rating-sm">
-                              @for (star of [1,2,3,4,5]; track star) {
-                                <input type="radio" class="mask mask-star-2 bg-warning" disabled [checked]="star <= product.averageRating">
-                              }
-                            </div>
-                            <span class="text-sm text-base-content/70">{{ product.averageRating | number:'1.1-1' }}</span>
-                          </div>
-                        }
-                        <div class="h-4 w-px bg-base-content/20"></div>
-                        @if (product.isInStock) {
-                          <div class="badge badge-success badge-sm gap-1">
-                            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                              <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path>
-                            </svg>
-                            {{t('inStockCount')}} ({{ product.totalInStock }})
-                          </div>
-                        }
-                        @if (!product.isInStock) {
-                          <div class="badge badge-error badge-sm">{{t('outOfStock')}}</div>
-                        }
-                      </div>
-                    </div>
-                    
-                    <!-- Bottom Section: Price and Actions -->
-                    <div class="border-t border-base-300 pt-4 mt-auto">
-                      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                        
-                        <!-- Price -->
-                        <div class="flex-shrink-0">
-                          @if (product.oldPrice <= product.newPrice) {
-                            <div class="text-3xl font-bold text-primary">
-                              {{ product.newPrice | currency:'KWD' }}
-                            </div>
-                          }
-                          @if (product.oldPrice > product.newPrice) {
-                            <div>
-                              <div class="text-3xl font-bold text-primary">{{ product.newPrice | currency:'KWD' }}</div>
-                              <div class="text-xl text-base-content/50 line-through">{{ product.oldPrice | currency:'KWD' }}</div>
-                              <div class="badge badge-sale badge-lg mt-1">
-                                {{ Math.round((1 - product.newPrice / product.oldPrice) * 100) }}% OFF
-                              </div>
-                            </div>
-                          }
-                        </div>
-                        
-                        <!-- Action Buttons -->
-                        <div class="flex gap-3">
-                          <button class="btn btn-secondary flex-1 sm:flex-initial group" 
-                                  (click)="viewProductDetails(product.id)"
-                                  [attr.aria-label]="t('viewDetails') + ' ' + getProductName(product)">
-                            <svg class="w-5 h-5 mr-2 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                            </svg>
-                            <span>{{t('details')}}</span>
-                          </button>
-                          <button class="btn btn-primary flex-1 sm:flex-initial group relative overflow-hidden" 
-                                  [disabled]="!product.isInStock"
-                                  (click)="addToCart(product)"
-                                  [attr.aria-label]="t('addToCart') + ' ' + getProductName(product)">
-                            <svg class="w-5 h-5 mr-2 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13l-2.5 5h13m-10.5 0a1.5 1.5 0 11-3 0m13 0a1.5 1.5 0 11-3 0" />
-                            </svg>
-                            <span>{{t('addToCart')}}</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    
-                  </div>
-                  
-                </div>
-              </div>
-
-              <!-- Mobile compact card (shown even in "list" mode) -->
-              <div class="card bg-base-100 border border-base-300 shadow-sm hover:shadow-md transition-all duration-300 lg:hidden overflow-hidden">
-                <div class="relative">
-                  <div class="aspect-square bg-base-200 overflow-hidden">
-                    <div class="img-container w-full h-full">
-                      <img [src]="product.mainImage || '/logo-mark.png'"
-                           [alt]="product.title"
-                           loading="lazy"
-                           (load)="$event.target.classList.add('loaded')"
-                           (error)="$event.target.classList.add('loaded')"
-                           class="w-full h-full object-cover">
-                      <div class="img-loading"></div>
-                    </div>
-                  </div>
-
-                  <div class="absolute top-2 left-2 flex flex-col gap-1">
-                    @if (product.isActive) {
-                      <div class="badge badge-primary badge-sm shadow">{{t('active')}}</div>
-                    }
-                    @if (product.oldPrice > product.newPrice) {
-                      <div class="badge badge-secondary badge-sm shadow">{{t('sale')}}</div>
-                    }
-                  </div>
-
-                  <button class="absolute top-2 right-2 btn btn-xs btn-circle glass"
-                          [class.is-wishlisted]="product.isInWishlist"
-                          (click)="toggleWishlist(product)"
-                          [attr.aria-label]="product.isInWishlist ? t('removeFromWishlist') : t('addToWishlist')"
-                          [attr.aria-pressed]="product.isInWishlist">
-                    <svg class="w-4 h-4"
-                         fill="none"
-                         stroke="currentColor"
-                         viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
-                    </svg>
-                  </button>
-                </div>
-
-                <div class="p-3 flex flex-col gap-2">
-                  <button type="button"
-                          class="text-left text-sm font-bold leading-snug line-clamp-2"
-                          style="color: #161616;"
-                          (click)="viewProductDetails(product.id)"
-                          [attr.aria-label]="t('viewDetails') + ' ' + getProductName(product)">
-                    {{ getProductName(product) }}
-                  </button>
-
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <div class="text-primary font-extrabold text-base leading-none">
-                        {{ product.newPrice | currency:'KWD' }}
-                      </div>
-                      @if (product.oldPrice > product.newPrice) {
-                        <div class="text-xs text-base-content/50 line-through mt-1">
-                          {{ product.oldPrice | currency:'KWD' }}
-                        </div>
-                      }
-                    </div>
-                    @if (!product.isInStock) {
-                      <div class="badge badge-error badge-sm">{{t('outOfStock')}}</div>
-                    }
-                    @if (product.isInStock) {
-                      <div class="badge badge-success badge-sm">{{t('inStock')}}</div>
-                    }
-                  </div>
-
-                  @if (product.averageRating > 0) {
-                    <div class="flex items-center gap-2">
-                      <div class="rating rating-xs">
-                        @for (star of [1,2,3,4,5]; track star) {
-                          <input type="radio" class="mask mask-star-2 bg-warning" disabled [checked]="star <= product.averageRating">
-                        }
-                      </div>
-                      <span class="text-xs text-base-content/70">{{ product.averageRating | number:'1.1-1' }}</span>
-                    </div>
-                  }
-
-                  <div class="flex items-center gap-2 pt-1">
-                    <button class="btn btn-primary btn-sm flex-1"
-                            [disabled]="!product.isInStock"
-                            (click)="addToCart(product)"
-                            [attr.aria-label]="t('addToCart') + ' ' + getProductName(product)">
-                      {{t('addToCart')}}
-                    </button>
-                    <button class="btn btn-secondary btn-sm btn-square"
-                            (click)="viewProductDetails(product.id)"
-                            [attr.aria-label]="t('viewDetails') + ' ' + getProductName(product)">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            }
-          </div>
-        }
-
-        <!-- Products Grid (Alternative View) -->
-        @if (viewMode() === 'grid' && !isLoading()) {
-          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-6">
-            @for (product of products$ | async; track product.id; let i = $index) {
-              <div class="product-card rounded-2xl overflow-hidden border border-base-300"
-                   [style.animation-delay.ms]="i * 35">
-
-              <!-- Mobile/tablet: Amazon-like row card -->
-              <div class="md:hidden flex gap-3 p-3">
-                <div class="relative w-28 h-28 bg-base-200 rounded-xl overflow-hidden flex-shrink-0">
-                  <div class="img-container w-full h-full">
-                  
-                    <img  [src]="product.mainImage || '/logo-mark.png'"
-                         [alt]="getProductName(product)"
-                         loading="lazy"
-                         (load)="$event.target.classList.add('loaded')"
-                         (error)="$event.target.classList.add('loaded')"
-                         class="w-full h-full object-cover">
-                    <div class="img-loading"></div>
-                  </div>
-
-                  <button class="absolute top-2 right-2 btn btn-xs btn-circle glass"
-                          [class.is-wishlisted]="product.isInWishlist"
-                          (click)="toggleWishlist(product)"
-                          [attr.aria-label]="product.isInWishlist ? t('removeFromWishlist') : t('addToWishlist')"
-                          [attr.aria-pressed]="product.isInWishlist">
-                    <svg class="w-4 h-4"
-                         fill="none"
-                         stroke="currentColor"
-                         viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
-                    </svg>
-                  </button>
-                </div>
-
-                <div class="min-w-0 flex-1 flex flex-col gap-2">
-                  <button type="button"
-                          class="text-left w-full text-sm font-bold leading-snug line-clamp-2 hover:text-primary"
-                          style="color: #161616;"
-                          (click)="viewProductDetails(product.id)"
-                          [attr.aria-label]="t('viewDetails') + ' ' + getProductName(product)">
-                    {{ getProductName(product) }}
-                  </button>
-
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <span class="badge badge-outline badge-xs">
-                      {{ currentLanguage() === 'ar' ? (product.subCategoryNameAr || product.subCategoryName) : product.subCategoryName }}
-                    </span>
-                    @if (product.oldPrice > product.newPrice) {
-                      <span class="badge badge-secondary badge-xs">{{t('sale')}}</span>
-                    }
-                    @if (!product.isInStock) {
-                      <span class="badge badge-error badge-xs">{{t('outOfStock')}}</span>
-                    }
-                  </div>
-
-                  @if (product.averageRating > 0) {
-                    <div class="flex items-center gap-2">
-                      <div class="rating rating-xs">
-                        @for (star of [1,2,3,4,5]; track star) {
-                          <input type="radio" class="mask mask-star-2 bg-warning" disabled [checked]="star <= product.averageRating">
-                        }
-                      </div>
-                      <span class="text-xs text-base-content/70">{{ product.averageRating | number:'1.1-1' }}</span>
-                    </div>
-                  }
-
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <div class="text-primary font-extrabold text-base leading-none">
-                        {{ product.newPrice | currency:'KWD' }}
-                      </div>
-                      @if (product.oldPrice > product.newPrice) {
-                        <div class="text-xs text-base-content/50 line-through mt-1">
-                          {{ product.oldPrice | currency:'KWD' }}
-                        </div>
-                      }
-                    </div>
-                  </div>
-
-                  <div class="pt-1">
-                    <button class="btn btn-primary btn-sm w-full"
-                            [disabled]="!product.isInStock"
-                            (click)="addToCart(product)"
-                            [attr.aria-label]="t('addToCart') + ' ' + getProductName(product)">
-                      {{t('addToCart')}}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Desktop: keep current grid card style -->
-              <div class="hidden md:block">
-                <div class="card-body p-4">
-                  <div class="aspect-square bg-base-200 rounded-lg overflow-hidden mb-4">
-                    <div class="img-container w-full h-full">
-                      <img [src]="product.mainImage || '/logo-mark.png'" 
-                           [alt]="getProductName(product)"
-                           loading="lazy"
-                           (load)="$event.target.classList.add('loaded')"
-                           (error)="$event.target.classList.add('loaded')"
-                           class="w-full h-full object-cover hover:scale-105 transition-transform duration-300">
-                      <div class="img-loading"></div>
-                    </div>
-                  </div>
-                  <button type="button"
-                          class="text-left w-full text-lg font-semibold mb-2 transition-colors cursor-pointer hover:text-primary"
-                          style="color: #161616;"
-                          (click)="viewProductDetails(product.id)"
-                          [attr.aria-label]="t('viewDetails') + ' ' + getProductName(product)">
-                    {{ getProductName(product) }}
-                  </button>
-                  <div class="flex items-center gap-2 mb-2">
-                    <span class="badge badge-outline badge-sm">{{ currentLanguage() === 'ar' ? (product.subCategoryNameAr || product.subCategoryName) : product.subCategoryName }}</span>
-                  </div>
-                  <p class="text-base-content/70 text-sm mb-3 line-clamp-2">
-                    {{ getProductDescription(product) }}
-                  </p>
-                  @if (product.averageRating > 0) {
-                    <div class="flex items-center gap-2 mb-2">
-                      <div class="rating rating-sm">
-                        @for (star of [1,2,3,4,5]; track star) {
-                          <input type="radio" class="mask mask-star-2 bg-warning" disabled [checked]="star <= product.averageRating">
-                        }
-                      </div>
-                      <span class="text-sm text-base-content/70">{{ product.averageRating | number:'1.1-1' }}/5</span>
-                    </div>
-                  }
-                  <div class="text-xl font-bold text-primary mb-4">
-                    @if (product.oldPrice <= product.newPrice) {
-                      <span>{{ product.newPrice | currency:'KWD' }}</span>
-                    }
-                    @if (product.oldPrice > product.newPrice) {
-                      <span>
-                        <span class="text-primary">{{ product.newPrice | currency:'KWD' }}</span>
-                        <span class="text-base-content/50 line-through text-sm ml-2">{{ product.oldPrice | currency:'KWD' }}</span>
-                      </span>
-                    }
-                  </div>
-                  <button class="btn btn-primary w-full group relative overflow-hidden" 
-                          [disabled]="!product.isInStock" 
-                          (click)="addToCart(product)"
-                          [attr.aria-label]="t('addToCart') + ' ' + getProductName(product)"
-                          (mouseenter)="addBounceClass($event)"
-                          (mouseleave)="removeBounceClass($event)">
-                    <span class="absolute inset-0 bg-white opacity-0 group-hover:opacity-20 transition-opacity duration-300"></span>
-                    <svg class="w-4 h-4 mr-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4m0 0L7 13m0 0l-2.5 5M7 13l2.5 5m6-5v6a2 2 0 01-2 2H9a2 2 0 01-2-2v-6m8 0V9a2 2 0 00-2-2H9a2 2 0 00-2 2v4.01"></path>
-                    </svg>
-                    <span class="relative z-10">{{t('addToCart')}}</span>
-                  </button>
-                  <div class="flex gap-2">
-                    <button class="btn btn-outline btn-sm wishlist-btn tooltip tooltip-top flex-1" 
-                            [attr.data-tip]="t('addToWishlist')"
-                            [class.is-wishlisted]="product.isInWishlist"
-                            (click)="toggleWishlist(product)"
-                            [attr.aria-label]="product.isInWishlist ? t('removeFromWishlist') : t('addToWishlist')"
-                            [attr.aria-pressed]="product.isInWishlist">
-                      <svg class="w-4 h-4 transition-all duration-300" 
-                           fill="none" 
-                           stroke="currentColor" 
-                           viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
-                      </svg>
-                    </button>
-                    <button class="btn btn-secondary btn-sm flex-1 group" 
-                            (click)="viewProductDetails(product.id)"
-                            [attr.aria-label]="t('viewDetails') + ' ' + getProductName(product)"
-                            (mouseenter)="addSlideClass($event)"
-                            (mouseleave)="removeSlideClass($event)">
-                      <svg class="w-4 h-4 mr-1 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
-                      </svg>
-                      <span>{{t('details')}}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              </div>
-            }
-          </div>
-        }
-
-        <!-- Pagination -->
-        @if (getTotalPages() > 1) {
-          <div class="flex justify-center mt-8">
-            <div class="btn-group">
-              <button class="btn btn-sm" 
-                      [disabled]="getCurrentPage() === 1"
-                      (click)="goToPage(getCurrentPage() - 1)">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
-                </svg>
-              </button>
-              @for (page of getPageNumbers(); track page) {
-                <button class="btn btn-sm" 
-                        [class.btn-active]="page === getCurrentPage()"
-                        (click)="goToPage(typeof page === 'number' ? page : 1)"
-                        [disabled]="page === '...'">
-                  {{ page }}
+      <div class="fb-item">
+        <button type="button" class="fbtn" [class.is-on]="priceRange().min !== null || priceRange().max !== null" (click)="togglePricePanel()"
+                aria-haspopup="true" [attr.aria-expanded]="isPricePanelOpen()">
+          {{ t('price') }}@if (priceRange().min !== null || priceRange().max !== null) {: <bdi>{{ priceLabel(priceRange()) }}</bdi>}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        @if (isPricePanelOpen()) {
+          <div class="fpanel" (keydown.escape)="closePanels()">
+            <p class="fpanel__title">{{ t('price') }} ({{ t('kwd') }})</p>
+            <div class="range">
+              <label>{{ t('from') }}
+                <input type="number" inputmode="decimal" min="0" step="0.05" [value]="priceDraft().min ?? ''"
+                       (input)="setPriceDraft('min', $any($event.target).value)">
+              </label>
+              <label>{{ t('to') }}
+                <input type="number" inputmode="decimal" min="0" step="0.05" [value]="priceDraft().max ?? ''"
+                       (input)="setPriceDraft('max', $any($event.target).value)">
+              </label>
+            </div>
+            <div class="presets">
+              @for (preset of pricePresets; track $index) {
+                <button type="button" class="preset" [class.is-on]="isPresetActive(preset, priceDraft())" (click)="choosePricePreset(preset)">
+                  <bdi>{{ priceLabel(preset) }}</bdi>
                 </button>
               }
-              <button class="btn btn-sm" 
-                      [disabled]="getCurrentPage() === getTotalPages()"
-                      (click)="goToPage(getCurrentPage() + 1)">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
-                </svg>
+            </div>
+            <div class="fpanel__acts">
+              <button type="button" class="linkbtn" (click)="clearPrice()">{{ t('clear') }}</button>
+              <button type="button" class="btn-solid" (click)="applyPriceDraft()">
+                {{ t('show') }}@if (previewCount() !== null) { {{ previewCount() }} {{ t('productUnit') }}}
               </button>
             </div>
           </div>
         }
-
-        <!-- No Results -->
-        @if (getProductsLength() === 0 && !isLoading() && !errorMessage()) {
-          <div class="text-center py-12">
-            <svg class="w-16 h-16 mx-auto text-base-content/30 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 12h6m-6-4h6m2 5.291A7.962 7.962 0 0112 15c-2.34 0-4.29-1.009-5.824-2.57M15 6.334A7.96 7.96 0 0012 5c-2.34 0-4.29 1.009-5.824 2.57"></path>
-            </svg>
-            <h3 class="text-xl font-semibold mb-2" style="color: #161616;">{{t('noProductsFound')}}</h3>
-            <p class="mb-4" style="color: rgba(22, 22, 22, 0.7);">{{t('tryAdjustingFilters')}}</p>
-            <button class="btn btn-primary" (click)="clearAllFilters()">{{t('clearAllFilters')}}</button>
-          </div>
-        }
-        </div>
       </div>
+
+      <span class="fb-sep" aria-hidden="true"></span>
+      <button type="button" class="fbtn" [class.is-on]="filters().inStock" [attr.aria-pressed]="filters().inStock"
+              (click)="setToggle('inStock', !filters().inStock)">{{ t('inStock') }}</button>
+      <button type="button" class="fbtn" [class.is-on]="isDiscounted()" [attr.aria-pressed]="isDiscounted()"
+              (click)="setToggle('onSale', !isDiscounted())">{{ t('discounted') }}</button>
+      <button type="button" class="fbtn" [class.is-on]="filters().newArrival" [attr.aria-pressed]="filters().newArrival"
+              (click)="setToggle('newArrival', !filters().newArrival)">{{ t('newOnly') }}</button>
+
+      <label class="fb-sort">
+        <span>{{ t('sortBy') }}</span>
+        <select class="fselect" [value]="sortBy()" (change)="setSort($any($event.target).value)">
+          @for (sort of sorts; track sort) {
+            <option [value]="sort" [selected]="sort === sortBy()">{{ sortLabel(sort) }}</option>
+          }
+        </select>
+      </label>
     </div>
-  </div>
+    @if (isCategoryMenuOpen() || isPricePanelOpen()) {
+      <div class="fb-backdrop" (click)="closePanels()" aria-hidden="true"></div>
+    }
 
-  <!-- Mobile Drawer Side -->
-  <div class="drawer-side lg:hidden">
-    <label for="filters-drawer" aria-label="close sidebar" class="drawer-overlay"></label>
-    <div class="min-h-full w-80 bg-base-200 p-6 overflow-y-auto" style="scroll-behavior: smooth; will-change: scroll-position;">
-      <div class="bg-base-100 rounded-box shadow-sm border border-base-300 p-6" style="contain: layout style paint;">
-        <div class="flex items-center justify-between mb-6">
-          <h2 class="text-xl font-semibold" style="color: #054239;">{{t('filters')}}</h2>
-          <label for="filters-drawer" class="btn btn-sm btn-circle btn-ghost">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-            </svg>
-          </label>
-        </div>
-        
-        <!-- Category Filter -->
-        <div class="collapse collapse-arrow bg-base-200 mb-4">
-          <input type="checkbox" class="collapse-toggle" />
-          <div class="collapse-title text-sm font-medium">
-            {{t('categories')}}
-          </div>
-          <div class="collapse-content">
-            <div class="space-y-2">
-              @for (category of categories$ | async; track category.id) {
-                <label class="flex items-center gap-3 cursor-pointer">
-                  <input type="checkbox" 
-                         class="checkbox checkbox-sm checkbox-primary" 
-                         [checked]="selectedCategories().includes(category.id)"
-                         (change)="toggleCategory(category.id)">
-                  <span class="text-sm">{{ getCategoryName(category) }}</span>
-                  <span class="badge badge-ghost badge-sm">{{ category.productCount }}</span>
-                </label>
+    <!-- Phone: filter + sort stay reachable while scrolling, quick toggles under them -->
+    <div class="mbar">
+      <button type="button" class="fbtn" [class.is-on]="appliedFilters().length > 0" (click)="openSheet()" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+        {{ t('filter') }}
+        @if (appliedFilters().length) { <span class="fbtn__n">{{ appliedFilters().length }}</span> }
+      </button>
+      <label class="fbtn fbtn--select">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3" /></svg>
+        <span class="sr-only">{{ t('sortBy') }}</span>
+        <select [value]="sortBy()" (change)="setSort($any($event.target).value)">
+          @for (sort of sorts; track sort) {
+            <option [value]="sort" [selected]="sort === sortBy()">{{ sortLabel(sort) }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <div class="mquick">
+      <button type="button" class="fbtn fbtn--chip" [class.is-on]="filters().inStock" (click)="setToggle('inStock', !filters().inStock)">{{ t('inStock') }}</button>
+      <button type="button" class="fbtn fbtn--chip" [class.is-on]="isDiscounted()" (click)="setToggle('onSale', !isDiscounted())">{{ t('discounted') }}</button>
+      <button type="button" class="fbtn fbtn--chip" [class.is-on]="filters().newArrival" (click)="setToggle('newArrival', !filters().newArrival)">{{ t('newOnly') }}</button>
+    </div>
+
+    <!-- Applied filters, by name, each removable -->
+    @if (appliedFilters().length) {
+      <div class="applied" aria-live="polite">
+        @for (filter of appliedFilters(); track filter.id) {
+          <span class="applied__chip">
+            <bdi>{{ filter.label }}</bdi>
+            <button type="button" (click)="removeFilter(filter)" [attr.aria-label]="t('removeFilter') + ' ' + filter.label">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </span>
+        }
+        <button type="button" class="applied__clear" (click)="clearAllFilters()">{{ t('clearAll') }}</button>
+      </div>
+    }
+
+    @if (categoriesError()) {
+      <p class="notice" role="alert">{{ currentLanguage() === 'ar' ? 'تعذر تحميل الفئات. تحقق من اتصالك.' : 'Unable to load categories. Check your connection.' }}</p>
+    }
+    @if (errorMessage()) {
+      <p class="notice notice--error" role="alert">{{ t('failedToLoadProducts') }}</p>
+    }
+
+    <!-- Products -->
+    @if (isLoading()) {
+      <div class="pgrid" aria-hidden="true">
+        @for (skeleton of [1, 2, 3, 4, 5, 6, 7, 8]; track skeleton) {
+          <div class="pcard pcard--skeleton"><div class="pcard__media"></div><div class="pcard__body"><span></span><span></span></div></div>
+        }
+      </div>
+    } @else {
+      <div class="pgrid">
+        @for (product of products$ | async; track product.id) {
+          <article class="pcard" [class.is-oos]="!product.isInStock">
+            <a class="pcard__media" [routerLink]="['/product', product.id]" tabindex="-1" aria-hidden="true">
+              <img [src]="product.mainImage || '/logo-mark.png'" [alt]="getProductName(product)" loading="lazy" decoding="async" width="400" height="400">
+              @if (discountPercent(product)) {
+                <span class="pcard__badge"><bdi dir="ltr">-{{ discountPercent(product) }}%</bdi></span>
               }
-            </div>
-          </div>
-        </div>
-
-        <!-- Subcategory Filter -->
-        <div class="collapse collapse-arrow bg-base-200 mb-4">
-          <input type="checkbox" class="collapse-toggle" />
-          <div class="collapse-title text-sm font-medium">
-            {{t('subcategories')}}
-          </div>
-          <div class="collapse-content">
-            <div class="space-y-2">
-              @for (subCategory of subCategories$ | async; track subCategory.id) {
-                <label class="flex items-center gap-3 cursor-pointer">
-                  <input type="checkbox" 
-                         class="checkbox checkbox-sm checkbox-primary" 
-                         [checked]="selectedSubCategories().includes(subCategory.id)"
-                         (change)="toggleSubCategory(subCategory.id)">
-                  <span class="text-sm">{{ getCategoryName(subCategory) }}</span>
-                  <span class="badge badge-ghost badge-sm">{{ subCategory.productCount }}</span>
-                </label>
+              @if (!product.isInStock) {
+                <span class="pcard__oos">{{ t('outOfStock') }}</span>
               }
-            </div>
-          </div>
-        </div>
-
-        <!-- Price Range Filter -->
-        <div class="collapse collapse-arrow bg-base-200 mb-4">
-          <input type="checkbox" class="collapse-toggle" />
-          <div class="collapse-title text-sm font-medium">
-            {{t('priceRange')}}
-          </div>
-          <div class="collapse-content">
-            <div class="space-y-4">
-              <div class="flex items-center gap-2">
-                <input type="number" 
-                       [placeholder]="t('min')" 
-                       class="input input-sm input-bordered flex-1"
-                       [ngModel]="priceRange().min"
-                       (ngModelChange)="updatePriceRange('min', $event)">
-                <span class="text-sm">{{t('to')}}</span>
-                <input type="number" 
-                       [placeholder]="t('max')" 
-                       class="input input-sm input-bordered flex-1"
-                       [ngModel]="priceRange().max"
-                       (ngModelChange)="updatePriceRange('max', $event)">
+            </a>
+            <button type="button" class="pcard__heart" [class.is-on]="product.isInWishlist" [attr.aria-pressed]="!!product.isInWishlist"
+                    (click)="toggleWishlist(product)" [attr.aria-label]="(product.isInWishlist ? t('removeFromWishlist') : t('addToWishlist')) + ' ' + getProductName(product)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" /></svg>
+            </button>
+            <div class="pcard__body">
+              <span class="pcard__sub">{{ currentLanguage() === 'ar' ? (product.subCategoryNameAr || product.subCategoryName) : product.subCategoryName }}</span>
+              <a class="pcard__title" [routerLink]="['/product', product.id]">{{ getProductName(product) }}</a>
+              @if (product.averageRating > 0) {
+                <span class="pcard__rating"><span aria-hidden="true">★</span> {{ product.averageRating | number:'1.1-1' }} <small>({{ product.totalReviews }})</small></span>
+              }
+              <div class="pcard__foot">
+                <span class="pcard__price">
+                  <b>{{ formatPrice(product.newPrice) }} {{ t('kwd') }}</b>
+                  @if (product.oldPrice > product.newPrice) { <s>{{ formatPrice(product.oldPrice) }}</s> }
+                </span>
+                <button type="button" class="pcard__add" [disabled]="!product.isInStock" (click)="addToCart(product)"
+                        [attr.aria-label]="t('addToCart') + ' ' + getProductName(product)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
               </div>
-              <div class="flex gap-2">
-                <button class="btn btn-sm btn-primary flex-1" style="color: var(--color-primary-content);" (click)="applyPriceFilter()">{{t('apply')}}</button>
-                <button class="btn btn-sm btn-ghost" (click)="clearPriceFilter()">{{t('clear')}}</button>
-              </div>
             </div>
-          </div>
-        </div>
+          </article>
+        }
+      </div>
 
-        <!-- Rating Filter -->
-        <div class="collapse collapse-arrow bg-base-200 mb-4">
-          <input type="checkbox" class="collapse-toggle" />
-          <div class="collapse-title text-sm font-medium">
-            {{t('rating')}}
-          </div>
-          <div class="collapse-content">
-            <div class="space-y-2">
-              @for (rating of ratingOptions; track rating.value) {
-                <label class="flex items-center gap-3 cursor-pointer">
-                  <input type="radio" 
-                         name="rating" 
-                         class="radio radio-sm radio-primary" 
-                         [value]="rating.value"
-                         [ngModel]="selectedRating()"
-                         (ngModelChange)="selectedRating.set($event); onRatingChange()">
-                  <div class="flex items-center gap-1">
-                    <div class="rating rating-sm">
-                      @for (star of [1,2,3,4,5]; track star) {
-                        <input type="radio" class="mask mask-star-2 bg-warning" disabled [checked]="star <= rating.value">
-                      }
-                    </div>
-                    <span class="text-sm">{{t('andUp')}}</span>
-                  </div>
-                  <span class="badge badge-ghost badge-sm">{{ rating.count }}</span>
-                </label>
-              }
-            </div>
-          </div>
-        </div>
+      @if (getTotalPages() > 1) {
+        <nav class="pager" aria-label="pagination">
+          <button type="button" class="pager__step" [disabled]="getCurrentPage() === 1" (click)="goToPage(getCurrentPage() - 1)" [attr.aria-label]="t('previousPage')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          @for (page of getPageNumbers(); track $index) {
+            @if (page === '...') {
+              <span class="pager__gap" aria-hidden="true">…</span>
+            } @else {
+              <button type="button" class="pager__num" [class.is-on]="page === getCurrentPage()"
+                      [attr.aria-current]="page === getCurrentPage() ? 'page' : null" (click)="goToPage(+page)">{{ page }}</button>
+            }
+          }
+          <button type="button" class="pager__step" [disabled]="getCurrentPage() === getTotalPages()" (click)="goToPage(getCurrentPage() + 1)" [attr.aria-label]="t('nextPage')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+        </nav>
+      }
 
-        <!-- Availability Filter -->
-        <div class="collapse collapse-arrow bg-base-200 mb-4">
-          <input type="checkbox" class="collapse-toggle" />
-          <div class="collapse-title text-sm font-medium">
-            {{t('availability')}}
-          </div>
-          <div class="collapse-content">
-            <div class="space-y-2">
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" 
-                       class="checkbox checkbox-sm checkbox-primary" 
-                       [ngModel]="filters().inStock"
-                       (ngModelChange)="updateFilter('inStock', $event)">
-                <span class="text-sm">{{t('inStock')}}</span>
-              </label>
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" 
-                       class="checkbox checkbox-sm checkbox-primary" 
-                       [ngModel]="filters().onSale"
-                       (ngModelChange)="updateFilter('onSale', $event)">
-                <span class="text-sm">{{t('onSale')}}</span>
-              </label>
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" 
-                       class="checkbox checkbox-sm checkbox-primary" 
-                       [ngModel]="filters().newArrival"
-                       (ngModelChange)="updateFilter('newArrival', $event)">
-                <span class="text-sm">{{t('newArrivals')}}</span>
-              </label>
-            </div>
-          </div>
+      @if (getProductsLength() === 0 && !errorMessage()) {
+        <div class="empty">
+          <h2>{{ t('noProductsFound') }}</h2>
+          <p>{{ t('tryAdjustingFilters') }}</p>
+          @if (appliedFilters().length) {
+            <button type="button" class="btn-solid" (click)="clearAllFilters()">{{ t('clearAllFilters') }}</button>
+          }
         </div>
+      }
+    }
+  </main>
 
-        <!-- Sort Options -->
-        <div class="collapse collapse-arrow bg-base-200 mb-4">
-          <input type="checkbox" class="collapse-toggle" />
-          <div class="collapse-title text-sm font-medium">
-            {{t('sortBy')}}
+  <!-- Phone filter sheet: a draft until "show results" -->
+  @if (isSheetOpen()) {
+    <div class="sheet-backdrop" (click)="closeSheet()" aria-hidden="true"></div>
+    <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="t('filterAndSort')" (keydown.escape)="closeSheet()">
+      <div class="sheet__head">
+        <b>{{ t('filterAndSort') }}</b>
+        <button type="button" class="linkbtn linkbtn--danger" (click)="resetSheet()">{{ t('clearAll') }}</button>
+      </div>
+      <div class="sheet__body">
+        <section>
+          <h2>{{ t('sortBy') }}</h2>
+          <div class="opts">
+            @for (sort of sorts; track sort) {
+              <button type="button" class="opt" [class.is-on]="sheetDraft().sortBy === sort" (click)="editSheet({ sortBy: sort })">{{ sortLabel(sort) }}</button>
+            }
           </div>
-          <div class="collapse-content">
-            <select class="select select-bordered select-sm w-full" [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event); onSortChange()">
-              <option value="newest">{{t('newestFirst')}}</option>
-              <option value="oldest">{{t('oldestFirst')}}</option>
-              <option value="highRating">{{t('ratingHighToLow')}}</option>
-              <option value="lowRating">{{t('ratingLowToHigh')}}</option>
-              <option value="priceAsc">{{t('priceLowToHigh')}}</option>
-              <option value="priceDesc">{{t('priceHighToLow')}}</option>
-              <option value="nameAsc">{{t('nameAZ')}}</option>
-              <option value="nameDesc">{{t('nameZA')}}</option>
-            </select>
+        </section>
+        <section>
+          <h2>{{ t('category') }}</h2>
+          <div class="opts">
+            <button type="button" class="opt" [class.is-on]="sheetDraft().categoryId === null" (click)="editSheet({ categoryId: null })">{{ t('all') }}</button>
+            @for (category of shopCategories(); track category.id) {
+              <button type="button" class="opt" [class.is-on]="sheetDraft().categoryId === category.id" (click)="editSheet({ categoryId: category.id })">{{ getCategoryName(category) }}</button>
+            }
           </div>
-        </div>
-
-        <!-- Clear All Filters -->
-        <button class="btn btn-outline btn-sm w-full" (click)="clearAllFilters()">
-          <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
-          </svg>
-          {{t('clearAllFilters')}}
+        </section>
+        <section>
+          <h2>{{ t('price') }} ({{ t('kwd') }})</h2>
+          <div class="range">
+            <label>{{ t('from') }}
+              <input type="number" inputmode="decimal" min="0" step="0.05" [value]="sheetDraft().min ?? ''" (input)="editSheetPrice('min', $any($event.target).value)">
+            </label>
+            <label>{{ t('to') }}
+              <input type="number" inputmode="decimal" min="0" step="0.05" [value]="sheetDraft().max ?? ''" (input)="editSheetPrice('max', $any($event.target).value)">
+            </label>
+          </div>
+          <div class="presets">
+            @for (preset of pricePresets; track $index) {
+              <button type="button" class="preset" [class.is-on]="isPresetActive(preset, { min: sheetDraft().min, max: sheetDraft().max })"
+                      (click)="editSheet({ min: preset.min, max: preset.max })"><bdi>{{ priceLabel(preset) }}</bdi></button>
+            }
+          </div>
+        </section>
+        <section>
+          <h2>{{ t('availabilityOffers') }}</h2>
+          <div class="opts">
+            <button type="button" class="opt" [class.is-on]="sheetDraft().inStock" [attr.aria-pressed]="sheetDraft().inStock" (click)="editSheet({ inStock: !sheetDraft().inStock })">{{ t('inStock') }}</button>
+            <button type="button" class="opt" [class.is-on]="sheetDraft().onSale" [attr.aria-pressed]="sheetDraft().onSale" (click)="editSheet({ onSale: !sheetDraft().onSale })">{{ t('discounted') }}</button>
+            <button type="button" class="opt" [class.is-on]="sheetDraft().newArrival" [attr.aria-pressed]="sheetDraft().newArrival" (click)="editSheet({ newArrival: !sheetDraft().newArrival })">{{ t('newLast30') }}</button>
+          </div>
+        </section>
+      </div>
+      <div class="sheet__foot">
+        <button type="button" class="btn-line" (click)="closeSheet()">{{ t('cancel') }}</button>
+        <button type="button" class="btn-solid" (click)="applySheet()">
+          {{ t('show') }}@if (previewCount() !== null) { {{ previewCount() }}} {{ t('productUnit') }}
         </button>
       </div>
     </div>
-  </div>
-</div>
+  }
 
-<!-- Toast Component -->
-<app-toast 
-  [toasts]="toasts" 
-  (close)="onToastClose($event)">
-</app-toast>
+  <!-- Toast Component -->
+  <app-toast [toasts]="toasts" (close)="onToastClose($event)"></app-toast>
 </div>
