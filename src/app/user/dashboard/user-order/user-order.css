@@ -224,6 +224,13 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
+.order-product-option {
+  display: block;
+  color: var(--account-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
 .order-product-info p {
   color: var(--account-muted);
   font-size: 12px;

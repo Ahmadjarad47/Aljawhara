@@ -85,6 +85,26 @@ describe('My orders status display', () => {
     expect(component.canPayOrder({ ...order, status: OrderStatus.Expired, isPaid: false })).toBeFalse();
   });
 
+  it('shows the chosen option under an item name and nothing extra without one', () => {
+    const base = { createdAt: order.createdAt, createdBy: 'Customer', isDeleted: false, isActive: true };
+    const item = { ...base, orderId: order.id, image: '', price: 1, quantity: 1, total: 1 };
+    component.selectedOrderDetails.set({
+      ...order, ...base, subtotal: 2, shipping: 0, tax: 0,
+      items: [
+        { ...item, id: 1, productId: 5, name: 'Cups', optionsText: 'المقاس: كبير' },
+        { ...item, id: 2, productId: 6, name: 'Plates', optionsText: '' },
+      ],
+      shippingAddress: { ...base, id: 1, fullName: 'Customer', phone: '', street: '', city: '',
+        postalCode: '', country: 'Kuwait' },
+    });
+    component.showDetailsModal.set(true);
+    fixture.detectChanges();
+    const items = Array.from(fixture.nativeElement.querySelectorAll('.order-product-info')) as HTMLElement[];
+    expect(items.length).toBe(2);
+    expect(items[0].querySelector('.order-product-option')?.textContent?.trim()).toBe('المقاس: كبير');
+    expect(items[1].querySelector('.order-product-option')).toBeNull();
+  });
+
   it('offers ratings only after delivery and submits the exact order ID', () => {
     const base = { createdAt: order.createdAt, createdBy: 'Customer', isDeleted: false, isActive: true };
     const details: OrderDto = {

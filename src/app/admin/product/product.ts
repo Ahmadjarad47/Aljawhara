@@ -415,7 +415,13 @@ export class Product implements OnInit, OnDestroy {
     product.descriptionAr = product.descriptionAr.trim() || product.description.trim();
     if (!Number.isFinite(product.oldPrice)) product.oldPrice = 0;
     const variants = this.showEditModal() ? this.editProductVariants() : this.productVariants();
-    if (variants.length) product.newPrice = Math.min(...variants.flatMap(group => group.values.map(value => value.price)));
+    // Only real groups (more than one value) set the minimum; a single-value group (often ".") is not a choice
+    // and is ignored at checkout, so it must not lower the typed price. With no real group the typed price stays,
+    // unless none was typed (options mode hides the price field): then the lone choices' price is used, as before.
+    const realGroups = variants.filter(group => group.values.length > 1);
+    const typed = typeof product.newPrice === 'number' && Number.isFinite(product.newPrice) && product.newPrice >= 0.01;
+    const priced = realGroups.length ? realGroups : typed ? [] : variants;
+    if (priced.length) product.newPrice = Math.min(...priced.flatMap(group => group.values.map(value => value.price)));
     return true;
   }
   

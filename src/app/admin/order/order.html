@@ -613,6 +613,9 @@
                                             <tr>
                                                 <td>
                                                     <div class="font-semibold">{{item.name}}</div>
+                                                    @if (item.optionsText) {
+                                                        <small class="order-item-option block text-xs opacity-70">{{item.optionsText}}</small>
+                                                    }
                                                     <div class="text-xs opacity-50">{{t('id')}}: {{item.productId}}</div>
                                                 </td>
                                                 <td>

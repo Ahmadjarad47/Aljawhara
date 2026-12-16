@@ -26,6 +26,8 @@ export interface OrderItemDto extends BaseDto {
     price: number;
     quantity: number;
     total: number;
+    /** The chosen option, e.g. "المقاس: كبير"; '' when none. Invoice-payment item names already include it. */
+    optionsText?: string;
 }
 export interface ShippingAddressDto extends BaseDto {
     fullName: string;

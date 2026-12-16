@@ -90,6 +90,25 @@ describe('Admin orders language and statuses', () => {
     expect(component.toasts.some(toast => toast.message === 'تم تحديث حالة الطلب بنجاح')).toBeTrue();
   });
 
+  it('shows the chosen option under an item name and nothing extra without one', () => {
+    const base = { createdAt: reviewOrder.createdAt, createdBy: 'Customer', updatedAt: null, updatedBy: null, isActive: true };
+    const item = { ...base, orderId: 8, image: '', price: 1, quantity: 1, total: 1 };
+    component.selectedOrder.set({
+      ...base, id: 8, orderNumber: 'ORD-8', status: OrderStatus.Pending, subtotal: 2, shipping: 0, tax: 0, total: 2,
+      appUserId: null, customerName: 'Customer', couponId: null, couponCode: null, couponDiscountAmount: null,
+      items: [
+        { ...item, id: 1, productId: 5, name: 'Cups', optionsText: 'المقاس: كبير' },
+        { ...item, id: 2, productId: 6, name: 'Plates', optionsText: '' },
+      ],
+      shippingAddress: { ...base, id: 1, fullName: 'Customer', phone: '', street: '', appUserId: null },
+    });
+    component.showDetailsModal.set(true);
+    fixture.detectChanges();
+    const cells = Array.from(fixture.nativeElement.querySelectorAll('.modal-open tbody tr td:first-child')) as HTMLElement[];
+    expect(cells[0].querySelector('.order-item-option')?.textContent?.trim()).toBe('المقاس: كبير');
+    expect(cells[1].querySelector('.order-item-option')).toBeNull();
+  });
+
   it('translates chart labels without changing chronological order or dropping named API statuses', () => {
     component.allOrdersForChart.set([
       { ...reviewOrder, createdAt: '2026-10-20T12:00:00Z' },

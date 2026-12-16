@@ -131,7 +131,8 @@ describe('Product modal option submission', () => {
     fixture.componentInstance.showAddModal.set(false);
     fixture.componentInstance.editProductStart({ ...fixture.componentInstance.newProduct, id: 7,
       images: [], productDetails: [], variants: [{ id: 11, name: 'Size', nameAr: 'المقاس',
-        values: [{ id: 21, value: 'Small', valueAr: 'صغير', price: 1.5 }] }],
+        values: [{ id: 21, value: 'Small', valueAr: 'صغير', price: 1.5 },
+          { id: 22, value: 'Large', valueAr: 'كبير', price: 5 }] }],
     } as unknown as ProductDto);
     await fixture.whenStable();
     await nextStep();
@@ -149,5 +150,55 @@ describe('Product modal option submission', () => {
     request.flush({ id: 7 });
     http.match(request => request.method === 'GET').forEach(request => request.flush(page));
     await fixture.whenStable();
+  });
+
+  async function saveEditedPrice(variants: ProductDto['variants']): Promise<string | null> {
+    fixture.componentInstance.showAddModal.set(false);
+    fixture.componentInstance.editProductStart({ ...fixture.componentInstance.newProduct, id: 7, newPrice: 6.75,
+      images: [], productDetails: [], variants } as unknown as ProductDto);
+    await fixture.whenStable();
+    await nextStep();
+    await nextStep();
+    fixture.nativeElement.querySelector('.save-product').click();
+    await fixture.whenStable();
+    const request = http.expectOne(request => request.method === 'PUT' && request.url === `${url}/7`);
+    const newPrice = (request.request.body as FormData).get('newPrice') as string | null;
+    request.flush({ id: 7 });
+    http.match(request => request.method === 'GET').forEach(request => request.flush(page));
+    await fixture.whenStable();
+    return newPrice;
+  }
+
+  it('keeps the typed price when the only option group has one value', async () => {
+    const newPrice = await saveEditedPrice([{ id: 11, name: '.', nameAr: '.',
+      values: [{ id: 21, value: '.', valueAr: '.', price: 1 }] }] as ProductDto['variants']);
+    expect(newPrice).toBe('6.75');
+  });
+
+  it('falls back to the single choice price when no valid price was typed', async () => {
+    fixture.componentInstance.newProduct.newPrice = 0;
+    await nextStep();
+    fixture.nativeElement.querySelector('[value="options"]').click();
+    await fixture.whenStable();
+    await enter('create-product-options-choice-0-0', 'عبوة 10 قطع');
+    await enter('create-product-options-price-0-0', '2.5');
+    await nextStep();
+    fixture.nativeElement.querySelector('.save-product').click();
+    await fixture.whenStable();
+    const request = http.expectOne(request => request.url === url && request.method === 'POST');
+    expect((request.request.body as FormData).get('newPrice')).toBe('2.5');
+    request.flush({ id: 1 });
+    http.match(request => request.method === 'GET').forEach(request => request.flush(page));
+    await fixture.whenStable();
+  });
+
+  it('uses the cheapest real option', async () => {
+    const newPrice = await saveEditedPrice([
+      { id: 10, name: '.', nameAr: '.', values: [{ id: 20, value: '.', valueAr: '.', price: 0.1 }] },
+      { id: 11, name: 'Size', nameAr: 'المقاس', values: [
+        { id: 21, value: 'Large', valueAr: 'كبير', price: 3.75 },
+        { id: 22, value: 'Small', valueAr: 'صغير', price: 0.25 }] },
+    ] as ProductDto['variants']);
+    expect(newPrice).toBe('0.25');
   });
 });
