@@ -66,6 +66,10 @@ export class Navbar implements OnInit, OnDestroy {
   showSearchSuggestions = signal(false);
   isSearching = signal(false);
   selectedSuggestionIndex = signal(-1);
+  /** Category chosen in the search box's scope picker; null searches every category. */
+  searchCategoryId = signal<number | null>(null);
+  /** The "all categories" panel under the header (opened by click or keyboard, not hover). */
+  isCategoriesMenuOpen = signal(false);
 
   // Debounced search subject
   private searchSubject = new Subject<string>();
@@ -85,6 +89,10 @@ export class Navbar implements OnInit, OnDestroy {
       searchPlaceholder: 'ابحث عن المنتجات، العلامات التجارية، الفئات...',
       search: 'بحث',
       searching: 'جاري البحث...',
+      searchIn: 'البحث في',
+      anyCategory: 'كل الفئات',
+      offers: 'العروض',
+      wishlistShort: 'المفضلة',
       // Navigation
       allCategories: 'جميع الفئات',
       home: 'الرئيسية',
@@ -130,6 +138,10 @@ export class Navbar implements OnInit, OnDestroy {
       searchPlaceholder: 'Search products, brands, categories...',
       search: 'Search',
       searching: 'Searching...',
+      searchIn: 'Search in',
+      anyCategory: 'All categories',
+      offers: 'Offers',
+      wishlistShort: 'Wishlist',
       // Navigation
       allCategories: 'All Categories',
       home: 'Home',
@@ -227,7 +239,7 @@ export class Navbar implements OnInit, OnDestroy {
 
   // Categories - using signal for reactive updates
   categories = signal<
-    Array<{ name: string; icon: string; href: string; id: number; subCategories?: any[] }>
+    Array<{ name: string; icon: string; href: string; id: number; image: string | null; subCategories?: any[] }>
   >([]);
 
   constructor(public router: Router, private authService: ServiceAuth) {
@@ -250,6 +262,7 @@ export class Navbar implements OnInit, OnDestroy {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe((event) => {
+        this.closeCategoriesMenu();
         this.updateActiveTabFromRoute(event.urlAfterRedirects);
       });
   }
@@ -364,8 +377,9 @@ export class Navbar implements OnInit, OnDestroy {
     if (query) {
       this.showSearchSuggestions.set(false);
       // Navigate to products page with search query
+      const categoryId = this.searchCategoryId();
       this.router.navigate(['/product'], {
-        queryParams: { search: query },
+        queryParams: categoryId === null ? { search: query } : { search: query, categoryId },
       });
     }
   }
@@ -617,6 +631,18 @@ export class Navbar implements OnInit, OnDestroy {
     this.router.navigate(['/user/settings']);
   }
 
+  onSearchScopeChange(value: string) {
+    this.searchCategoryId.set(value ? Number(value) : null);
+  }
+
+  toggleCategoriesMenu() {
+    this.isCategoriesMenuOpen.update(open => !open);
+  }
+
+  closeCategoriesMenu() {
+    this.isCategoriesMenuOpen.set(false);
+  }
+
   // Navigation methods
   navigateToCategory(category: any) {
     console.log('Navigate to category:', category.name);
@@ -694,6 +720,7 @@ export class Navbar implements OnInit, OnDestroy {
               name: categoryName,
               icon: '',
               href: `/product?categoryId=${cat.id}`,
+              image: cat.image ?? null,
               subCategories: cat.subCategories || [],
             };
           });

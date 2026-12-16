@@ -6,6 +6,8 @@ export interface CategoryDto extends BaseDto {
     nameAr: string;
     description: string;
     descriptionAr: string;
+    /** Category picture (the API sends it; older rows may have none). */
+    image?: string | null;
     subCategories: SubCategoryDto[];
     productCount: number;
 }
