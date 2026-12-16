@@ -59,6 +59,31 @@ describe('Home catalog with real Chrome browser storage', () => {
     for (const key of ['cart_items', 'wishlist_items', 'auth_token', 'theme']) expect(localStorage.getItem(key)).toBe('preserve');
   });
 
+  it('shows lazy banner and category images once they load (global CSS hides lazy images by default)', async () => {
+    const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    fixture = TestBed.createComponent(HomePage);
+    fixture.detectChanges();
+    http.expectOne(request => request.url.endsWith('/Products')).flush({ products: [], totalCount: 0 });
+    http.expectOne(request => request.url.endsWith('/Carousels')).flush([
+      { id: 1, title: 'First', titleAr: 'الأول', image: pixel, productUrl: '' },
+      { id: 2, title: 'Second', titleAr: 'الثاني', image: pixel, productUrl: '' }
+    ]);
+    http.expectOne(request => request.url.endsWith('categories-with-images')).flush([
+      { id: 1, name: 'Paper', nameAr: 'ورقيات', image: pixel }
+    ]);
+    http.match(() => true).forEach(request => request.flush([]));
+    await fixture.whenStable();
+
+    const images = [...fixture.nativeElement.querySelectorAll('.hero-banner__slide img, .hero-cat__img img')] as HTMLImageElement[];
+    expect(images.length).toBe(3);
+    expect(images.some(image => image.getAttribute('loading') === 'lazy')).toBeTrue();
+    await Promise.all(images.map(image => image.decode().catch(() => undefined)));
+    await new Promise(resolve => setTimeout(resolve, 400)); // longer than the global 0.3s opacity transition
+    for (const image of images) {
+      expect(getComputedStyle(image).opacity).withContext(image.alt || 'category image').toBe('1');
+    }
+  });
+
   it('renders the same empty state with fresh storage', async () => {
     await render();
     expect(localStorage.getItem('home_featured_products')).toBeNull();

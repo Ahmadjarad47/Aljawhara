@@ -460,6 +460,13 @@ input:focus {
   /* Branded placeholder while the image loads, or when a banner has none */
   background: linear-gradient(135deg, var(--hero-green) 0%, #0a5a4e 60%, var(--hero-gold) 140%);
 }
+/* styles.css hides every img[loading="lazy"] until a .loaded class is added on load. These images sit on
+   their own placeholder backgrounds, so show them as soon as they paint (no reliance on a load event that
+   can fire before hydration attaches its listener). */
+.hero-banner__slide img,
+.hero-cat__img img {
+  opacity: 1;
+}
 .hero-banner__slide img {
   display: block;
   width: 100%;
