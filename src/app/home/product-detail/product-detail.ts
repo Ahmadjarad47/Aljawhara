@@ -10,6 +10,7 @@ import { ProductService } from '../product/product-service';
 import { ProductDto, ProductSummaryDto } from '../product/product.models';
 import { ProductDetailDto, ProductVariantDto, ProductVariantValueDto } from '../../admin/product/product.models';
 import { CartService } from '../../core/service/cart-service';
+import { realOptionGroups, resolveLine } from '../../core/cart/product-options';
 import { ShippingService } from '../../core/service/shipping.service';
 import { WishlistService } from '../../core/service/wishlist-service';
 import { ToastService } from '../../services/toast.service';
@@ -126,16 +127,25 @@ export class ProductDetail implements OnInit, OnDestroy {
       : (p.subCategoryName || p.subCategoryNameAr || p.categoryName || p.categoryNameAr);
   });
   /** Only real choices: a group with a single value (often just ".") is not a choice and is not shown. */
-  readonly options = computed(() =>
-    (this.product()?.variants ?? []).filter(v => v.id != null && (v.values ?? []).filter(x => x.id != null).length > 1));
+  readonly options = computed(() => {
+    const p = this.product();
+    return p ? realOptionGroups(p) : [];
+  });
+  /** Price and option text by the server's rule, for the options picked right now. */
+  private readonly line = computed(() => {
+    const p = this.product();
+    return p ? resolveLine(p, this.choices()) : null;
+  });
   readonly specs = computed(() => this.product()?.productDetails ?? []);
   readonly reviews = computed(() => this.product()?.ratings ?? []);
   readonly hasReviews = computed(() => (this.product()?.totalReviews ?? 0) > 0 && (this.product()?.averageRating ?? 0) > 0);
-  /** The price the server charges: the product price, whatever option is picked. */
-  readonly price = computed(() => this.product()?.newPrice ?? 0);
+  /** The price the server charges: the chosen option's price, else the product price. */
+  readonly price = computed(() => this.line()?.price ?? 0);
+  /** The crossed-out price belongs to the product price, so it only shows while that is what is charged. */
   readonly oldPrice = computed(() => {
     const p = this.product();
-    return p && p.oldPrice > p.newPrice && p.newPrice > 0 ? p.oldPrice : 0;
+    if (!p || this.price() !== p.newPrice) return 0;
+    return p.oldPrice > p.newPrice && p.newPrice > 0 ? p.oldPrice : 0;
   });
   readonly discountPercent = computed(() => this.oldPrice() ? Math.round((1 - this.price() / this.oldPrice()) * 100) : 0);
   readonly stockState = computed<'out' | 'low' | 'ok'>(() => {
@@ -330,13 +340,15 @@ export class ProductDetail implements OnInit, OnDestroy {
       return;
     }
     const choices = this.choices();
+    const { price, optionsText } = resolveLine(product, choices);
     this.cartService.addItem({
       productId: product.id,
       name: this.name(),
       image: this.images()[0] || '/logo-mark.png',
-      price: product.newPrice,
+      price,
       quantity: 1,
       ...(Object.keys(choices).length ? { selectedVariants: { ...choices } } : {}),
+      ...(optionsText ? { optionsText } : {}),
     });
     this.toastService.success(this.t('addedToCart'), `${this.name()} ${this.t('hasBeenAdded')}`);
   }

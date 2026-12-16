@@ -110,7 +110,7 @@ describe('Product detail page', () => {
     fixture.destroy();
   });
 
-  it('hides single-value option groups and keeps the server price when a real option is chosen', async () => {
+  it('hides single-value option groups and starts real ones on their first value', async () => {
     product = { ...base, variants: [
       { id: 2, name: 'Package', nameAr: 'سعر الكرتون', values: [{ id: 3, value: '.', valueAr: '.', price: 13 }] },
       { id: 5, name: 'Color', nameAr: 'اللون', values: [
@@ -125,14 +125,35 @@ describe('Product detail page', () => {
     expect(groups[0].textContent).toContain('اللون');
     expect(el.textContent).not.toContain('سعر الكرتون');
     expect(groups[0].textContent).not.toContain('9.000');
+    expect(groups[0].querySelectorAll('button')[0].getAttribute('aria-pressed')).toBe('true');
 
     await click(fixture, groups[0].querySelectorAll('button')[1]);
     expect(groups[0].querySelectorAll('button')[1].getAttribute('aria-pressed')).toBe('true');
-    expect(el.querySelector('.pd-price b')!.textContent).toContain('1.250');
 
     await click(fixture, el.querySelector('.pd-buy .pd-add'));
-    expect(cart.items()[0].price).toBe(1.25);
     expect(cart.items()[0].selectedVariants).toEqual({ 5: 7 });
+    fixture.destroy();
+  });
+
+  it('price follows the chosen option', async () => {
+    product = { ...base, variants: [
+      { id: 62, name: 'Size', nameAr: 'القياس', values: [
+        { id: 78, value: '20x30', valueAr: '20×30', price: 0.25 },
+        { id: 79, value: '28x40', valueAr: '28×40', price: 3.75 }
+      ] }
+    ] } as unknown as ProductDto;
+    const { fixture, el } = await render();
+
+    const group = el.querySelector('.pd-option')!;
+    await click(fixture, group.querySelectorAll('button')[1]);
+    expect(el.querySelector('.pd-price b')!.textContent).toContain('3.750');
+    expect(el.querySelector('.pd-price s')).toBeNull();
+
+    await click(fixture, el.querySelector('.pd-buy .pd-add'));
+    expect(cart.items().length).toBe(1);
+    expect(cart.items()[0].price).toBe(3.75);
+    expect(cart.items()[0].optionsText).toBe('القياس: 28×40');
+    expect(cart.items()[0].selectedVariants).toEqual({ 62: 79 });
     fixture.destroy();
   });
 
