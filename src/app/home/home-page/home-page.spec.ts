@@ -159,6 +159,55 @@ describe('HomePage browser state and server rendering', () => {
     expect(page.heroSlidesAr).toEqual([]);
   });
 
+  describe('hero banner links', () => {
+    beforeEach(() => { page = createPage('browser'); });
+
+    it('turns an absolute link to this site into an in-app route with its query', () => {
+      expect(page.resolveSlideLink('https://aljawharaplus.com/product?categoryId=4'))
+        .toEqual({ path: '/product', queryParams: { categoryId: '4' } });
+      expect(page.resolveSlideLink('https://www.aljawharaplus.com/about'))
+        .toEqual({ path: '/about', queryParams: undefined });
+    });
+
+    it('keeps relative links in-app', () => {
+      expect(page.resolveSlideLink('/product?bestDiscount=true'))
+        .toEqual({ path: '/product', queryParams: { bestDiscount: 'true' } });
+    });
+
+    it('falls back to the products page for an empty or unsafe link', () => {
+      for (const raw of ['', '   ', null, undefined, 'javascript:alert(1)']) {
+        expect(page.resolveSlideLink(raw)).toEqual({ path: '/product' });
+      }
+    });
+
+    it('opens another site as an external link', () => {
+      expect(page.resolveSlideLink('https://www.instagram.com/aljawhara_plus'))
+        .toEqual({ path: '/product', external: 'https://www.instagram.com/aljawhara_plus' });
+    });
+
+    it('maps API banners with a resolved link and the full title as alt text', () => {
+      httpGet.and.callFake((url: string) => url === `${environment.apiUrl}Carousels`
+        ? of([{ id: 7, title: 'Coffee shop supplies', titleAr: 'مستلزمات الكوفي شوب', description: '', descriptionAr: '',
+            image: 'https://cdn.test/b.png', productUrl: 'https://aljawharaplus.com/product?categoryId=6' }])
+        : of([]));
+      page.ngOnInit();
+      expect(page.heroSlidesAr[0]).toEqual(jasmine.objectContaining({
+        id: 7, alt: 'مستلزمات الكوفي شوب', image: 'https://cdn.test/b.png',
+        link: { path: '/product', queryParams: { categoryId: '6' } }
+      }));
+      expect(page.heroSlidesEn[0].alt).toBe('Coffee shop supplies');
+    });
+
+    it('adds links to banners cached before links were resolved', () => {
+      storage.set('home_hero_slides', JSON.stringify({ timestamp: Date.now(), version: 2, apiUrl: environment.apiUrl,
+        data: { heroSlidesAr: [{ id: 1, title: 'منتجات', titleHighlight: '', titleEnd: '', image: 'x.png',
+          productUrl: 'https://aljawharaplus.com/product' }], heroSlidesEn: [] } }));
+      page.ngOnInit();
+      expect(page.heroSlidesAr[0].link).toEqual({ path: '/product', queryParams: undefined });
+      expect(page.heroSlidesAr[0].alt).toBe('منتجات');
+    });
+  });
+
   it('updates language across tabs and in the same tab, then stops watching on destroy', () => {
     page = createPage('browser');
     page.ngOnInit();

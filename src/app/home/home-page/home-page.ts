@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, OnDestroy, DestroyRef, PLATFORM_ID, signal, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnInit, OnDestroy, DestroyRef, PLATFORM_ID, signal, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -16,6 +16,24 @@ import {
   ProductRatingSummaryDto
 } from '../../admin/carousel/carousel.models';
 import { environment } from '../../../environments/environment';
+
+export type HeroSlideLink = { path: string; queryParams?: Record<string, string>; external?: string };
+
+export type HeroSlide = {
+  id: number;
+  /** Full banner title, used as the image's alt text (the banner artwork already shows it). */
+  alt: string;
+  image: string;
+  productUrl: string;
+  link: HeroSlideLink;
+};
+
+/** A slide as stored in localStorage: either the current shape or the earlier split-title one. */
+type CachedHeroSlide = Partial<HeroSlide> & { title?: string; titleHighlight?: string; titleEnd?: string };
+
+/** Relative banner links resolve against this placeholder origin, which marks them as in-app. */
+const HERO_LINK_BASE = 'https://app.invalid';
+const SITE_HOSTS = ['aljawharaplus.com', 'www.aljawharaplus.com'];
 
 type CategoryWithImageDto = {
   id: number;
@@ -71,6 +89,18 @@ export class HomePage implements OnInit, OnDestroy {
       merchants: 'تاجر',
       satisfaction: 'رضا',
       scroll: 'انتقل',
+      heroLabel: 'العروض والبانرات',
+      prevBanner: 'البانر السابق',
+      nextBanner: 'البانر التالي',
+      goToBanner: 'اذهب إلى البانر',
+      heroShippingFallback: 'توصيل لجميع مناطق الكويت',
+      heroShippingSub: 'توصيل داخل الكويت',
+      startShopping: 'ابدأ التسوق',
+      heroDealsTitle: 'خصومات حتى 50%',
+      heroDealsSub: 'على منتجات مختارة',
+      shopByCategory: 'تسوّق حسب الفئة',
+      allCategories: 'كل الفئات',
+      categoriesLoadFailed: 'تعذر تحميل الفئات. تحقق من اتصالك.',
       // Featured section
       featuredCollection: 'مجموعة مميزة',
       handpickedProducts: 'منتجات مختارة بعناية',
@@ -135,6 +165,18 @@ export class HomePage implements OnInit, OnDestroy {
       merchants: 'Merchants',
       satisfaction: 'Satisfaction',
       scroll: 'Scroll',
+      heroLabel: 'Offers and banners',
+      prevBanner: 'Previous banner',
+      nextBanner: 'Next banner',
+      goToBanner: 'Go to banner',
+      heroShippingFallback: 'Delivery across Kuwait',
+      heroShippingSub: 'Delivery within Kuwait',
+      startShopping: 'Start shopping',
+      heroDealsTitle: 'Up to 50% off',
+      heroDealsSub: 'On selected products',
+      shopByCategory: 'Shop by category',
+      allCategories: 'All categories',
+      categoriesLoadFailed: 'Unable to load categories. Check your connection.',
       // Featured section
       featuredCollection: 'Featured Collection',
       handpickedProducts: 'Handpicked Products',
@@ -249,69 +291,56 @@ export class HomePage implements OnInit, OnDestroy {
   private carouselInterval?: ReturnType<typeof setInterval>;
   isLoadingHero: boolean = false;
   
-  // Hero slides (will be populated from API, with static defaults as fallback)
-  heroSlidesAr = [
-    {
-      id: 1,
-      title: 'اكتشف منتجات',
-      titleHighlight: 'رائعة',
-      titleEnd: 'بأسعار ممتازة',
-      subtitle: 'تسوق من آلاف البائعين المعتمدين وابحث عن ما تبحث عنه بالضبط. توصيل سريع ودفع آمن وخدمة عملاء ممتازة مضمونة.',
-      image: '',
-      ctaPrimary: 'تسوق الآن',
-      ctaSecondary: 'اعرف المزيد',
-      theme: 'primary',
-      productUrl: '/products'
-    }
-  ];
+  // Banners are finished artworks (text baked in), so a slide is only an image, its alt text and a link.
+  // Until the API answers, one image-less slide keeps the banner's space (shown as a branded placeholder).
+  heroSlidesAr: HeroSlide[] = [this.toHeroSlide(1, 'الجوهرة', '', '/product')];
+  heroSlidesEn: HeroSlide[] = [this.toHeroSlide(1, 'Aljawhara', '', '/product')];
 
-  heroSlidesEn = [
-    {
-      id: 1,
-      title: 'Discover Amazing',
-      titleHighlight: 'Products',
-      titleEnd: 'at Great Prices',
-      subtitle: 'Shop from thousands of verified sellers and find exactly what you\'re looking for. Fast delivery, secure payments, and excellent customer service guaranteed.',
-      image: 'https://images.unsplash.com/photo74bd600d8?w=1920&h=1080&fit=crop',
-      ctaPrimary: 'Shop Now',
-      ctaSecondary: 'Learn More',
-      theme: 'primary',
-      productUrl: '/products'
-    }
-  ];
+  private readonly heroTrack = viewChild<ElementRef<HTMLElement>>('heroTrack');
+  private readonly reducedMotion = this.isBrowser
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Get hero slides based on current language
-  get heroSlides() {
+  get heroSlides(): HeroSlide[] {
     return this.currentLanguage() === 'ar' ? this.heroSlidesAr : this.heroSlidesEn;
   }
 
-  // Helper to split full title into (title, titleHighlight, titleEnd)
-  private splitTitle(fullTitle: string) {
-    if (!fullTitle) {
-      return {
-        title: '',
-        titleHighlight: '',
-        titleEnd: ''
-      };
+  /** Free-shipping threshold for the hero tile's decorative number; null when unknown or free for all. */
+  get freeShippingThreshold(): number | null {
+    const threshold = this.shipping.settings()?.freeShippingThreshold;
+    return threshold ? threshold : null;
+  }
+
+  /**
+   * Admins paste full URLs (https://aljawharaplus.com/product?categoryId=4). Links to this site become
+   * in-app routes; other http(s) sites open as external links; anything else falls back to the products page.
+   */
+  resolveSlideLink(raw?: string | null): HeroSlideLink {
+    const fallback: HeroSlideLink = { path: '/product' };
+    const value = raw?.trim();
+    if (!value) return fallback;
+    let url: URL;
+    try {
+      url = new URL(value, HERO_LINK_BASE);
+    } catch {
+      return fallback;
     }
-
-    const parts = fullTitle.trim().split(/\s+/);
-
-    // If not enough words, just use the whole string as main title
-    if (parts.length <= 2) {
-      return {
-        title: fullTitle,
-        titleHighlight: '',
-        titleEnd: ''
-      };
-    }
-
-    // Use first two words as main title, third as highlight, rest as ending
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return fallback;
+    const currentHost = this.isBrowser ? window.location.hostname : '';
+    const internal = url.origin === HERO_LINK_BASE
+      || SITE_HOSTS.includes(url.hostname)
+      || (!!currentHost && url.hostname === currentHost);
+    if (!internal) return { ...fallback, external: url.href };
+    const params = [...url.searchParams.entries()];
     return {
-      title: parts.slice(0, 2).join(' '),
-      titleHighlight: parts[2] ?? '',
-      titleEnd: parts.slice(3).join(' ')
+      path: url.pathname || '/',
+      queryParams: params.length ? Object.fromEntries(params) : undefined
     };
+  }
+
+  private toHeroSlide(id: number, fullTitle: string, image: string, productUrl: string): HeroSlide {
+    return { id, alt: fullTitle, image, productUrl, link: this.resolveSlideLink(productUrl) };
   }
 
   // --------- Simple localStorage cache helpers ----------
@@ -430,10 +459,15 @@ export class HomePage implements OnInit, OnDestroy {
     this.isLoadingHero = true;
 
     // Try cache first
-    const cachedSlides = this.getCache<{ heroSlidesAr: any[]; heroSlidesEn: any[] }>('home_hero_slides');
+    const cachedSlides = this.getCache<{ heroSlidesAr: CachedHeroSlide[]; heroSlidesEn: CachedHeroSlide[] }>('home_hero_slides');
     if (cachedSlides) {
-      this.heroSlidesAr = cachedSlides.heroSlidesAr || [];
-      this.heroSlidesEn = cachedSlides.heroSlidesEn || [];
+      // Older caches hold the earlier slide shape (split title, raw productUrl): rebuild each slide.
+      const restore = (slides: CachedHeroSlide[] | undefined) => (slides || []).map((slide, index) =>
+        this.toHeroSlide(slide.id ?? index + 1, slide.alt
+          ?? [slide.title, slide.titleHighlight, slide.titleEnd].filter(Boolean).join(' '),
+          slide.image ?? '', slide.productUrl ?? ''));
+      this.heroSlidesAr = restore(cachedSlides.heroSlidesAr);
+      this.heroSlidesEn = restore(cachedSlides.heroSlidesEn);
       this.isLoadingHero = false;
       return;
     }
@@ -447,38 +481,12 @@ export class HomePage implements OnInit, OnDestroy {
 
         const items = Array.isArray(carousels) ? carousels : [];
 
-        // Map backend DTOs to hero slide format for both languages
-        this.heroSlidesAr = items.map((item, index) => {
-          const titles = this.splitTitle(item.titleAr || item.title);
-          const mapped = {
-            id: item.id ?? index + 1,
-            ...titles,
-            subtitle: item.descriptionAr || item.description,
-            image: item.image,
-            ctaPrimary: 'تسوق الآن',
-            ctaSecondary: 'اعرف المزيد',
-            theme: 'primary',
-            productUrl: item.productUrl
-          };
-          console.log('[HomePage] heroSlidesAr mapped item:', mapped);
-          return mapped;
-        });
-
-        this.heroSlidesEn = items.map((item, index) => {
-          const titles = this.splitTitle(item.title);
-          const mapped = {
-            id: item.id ?? index + 1,
-            ...titles,
-            subtitle: item.description,
-            image: item.image,
-            ctaPrimary: 'Shop Now',
-            ctaSecondary: 'Learn More',
-            theme: 'primary',
-            productUrl: item.productUrl
-          };
-          console.log('[HomePage] heroSlidesEn mapped item:', mapped);
-          return mapped;
-        });
+        // Map backend DTOs to hero slides for both languages
+        this.heroSlidesAr = items.map((item, index) =>
+          this.toHeroSlide(item.id ?? index + 1, item.titleAr || item.title, item.image, item.productUrl));
+        this.heroSlidesEn = items.map((item, index) =>
+          this.toHeroSlide(item.id ?? index + 1, item.title || item.titleAr, item.image, item.productUrl));
+        this.resetHeroPosition();
 
         // Cache mapped slides for 5 minutes
         this.setCache('home_hero_slides', {
@@ -719,9 +727,7 @@ export class HomePage implements OnInit, OnDestroy {
     if (this.countdownInterval) {
       clearInterval(this.countdownInterval);
     }
-    if (this.carouselInterval) {
-      clearInterval(this.carouselInterval);
-    }
+    this.stopCarousel();
   }
 
   // Product actions
@@ -838,38 +844,89 @@ export class HomePage implements OnInit, OnDestroy {
     // Implement navigation to sale page
   }
 
-  // Carousel controls
+  // Carousel controls. The banner track is a native scroll-snap strip (shoppers swipe it on phones);
+  // these methods scroll it, and onHeroScroll keeps the dots in step with whatever moved it.
   startCarousel() {
+    this.stopCarousel();
+    if (!this.isBrowser || this.reducedMotion) return;
     this.carouselInterval = setInterval(() => {
-      this.nextSlide();
+      if (this.heroSlides.length > 1) this.nextSlide();
     }, 5000); // Auto-advance every 5 seconds
   }
 
   nextSlide() {
-    this.currentSlide = (this.currentSlide + 1) % this.heroSlides.length;
-    this.changeDetector.markForCheck();
+    this.showSlide(this.currentSlide + 1);
   }
 
   prevSlide() {
-    this.currentSlide = this.currentSlide === 0 ? this.heroSlides.length - 1 : this.currentSlide - 1;
+    this.showSlide(this.currentSlide - 1);
   }
 
   goToSlide(index: number) {
-    this.currentSlide = index;
-    // Reset auto-advance timer
-    if (this.carouselInterval) {
-      clearInterval(this.carouselInterval);
-      this.startCarousel();
-    }
+    this.showSlide(index);
+    // Reset the auto-advance timer if it is running
+    if (this.carouselInterval) this.startCarousel();
   }
 
   pauseCarousel() {
-    if (this.carouselInterval) {
-      clearInterval(this.carouselInterval);
-    }
+    this.stopCarousel();
   }
 
   resumeCarousel() {
     this.startCarousel();
+  }
+
+  /** Keeps the active dot on the banner nearest the track's centre while the shopper swipes. */
+  onHeroScroll() {
+    // A handful of slides, so measuring on every scroll event is cheap (and, unlike an animation frame,
+    // still runs when the tab is in the background).
+    const track = this.isBrowser ? this.heroTrack()?.nativeElement : undefined;
+    if (!track) return;
+    const box = track.getBoundingClientRect();
+    const centre = box.left + box.width / 2;
+    let nearest = 0;
+    let nearestDistance = Infinity;
+    Array.from(track.children).forEach((child, index) => {
+      const slide = child.getBoundingClientRect();
+      const distance = Math.abs(slide.left + slide.width / 2 - centre);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = index;
+      }
+    });
+    if (nearest !== this.currentSlide) {
+      this.currentSlide = nearest;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  private showSlide(index: number) {
+    const count = this.heroSlides.length;
+    if (!count) return;
+    this.currentSlide = ((index % count) + count) % count;
+    this.changeDetector.markForCheck();
+    const track = this.heroTrack()?.nativeElement;
+    const slide = track?.children.item(this.currentSlide);
+    if (!track || !slide) return;
+    // Centre the slide by its on-screen position, which works the same in RTL and LTR.
+    const box = track.getBoundingClientRect();
+    const target = slide.getBoundingClientRect();
+    track.scrollBy({
+      left: (target.left + target.width / 2) - (box.left + box.width / 2),
+      behavior: this.reducedMotion ? 'auto' : 'smooth'
+    });
+  }
+
+  private resetHeroPosition() {
+    this.currentSlide = 0;
+    // Server rendering has no layout (its DOM elements have no scroll methods).
+    if (this.isBrowser) this.heroTrack()?.nativeElement.scrollTo({ left: 0 });
+  }
+
+  private stopCarousel() {
+    if (this.carouselInterval) {
+      clearInterval(this.carouselInterval);
+      this.carouselInterval = undefined;
+    }
   }
 }

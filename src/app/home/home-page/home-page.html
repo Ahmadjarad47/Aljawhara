@@ -1,225 +1,119 @@
 <div class="home-page-theme">
   <main>
-  <!-- One page-level heading for search engines and screen readers; slide headings are h2. -->
+  <!-- One page-level heading for search engines and screen readers; banner text lives in each image alt. -->
   <h1 class="sr-only">{{ currentLanguage() === 'ar' ? 'الجوهرة - متجر المنتجات البلاستيكية والورقية والمنظفات في الكويت' : 'Aljawhara - Plastic, Paper and Cleaning Supplies Store in Kuwait' }}</h1>
   <!-- Wishlist Toggle Button (if not showing wishlist) -->
   @if (!showWishlist()) {
-  <!-- Hero Carousel Section - Full Width -->
-  <section class="hero-carousel-section relative w-full h-screen overflow-hidden" (mouseenter)="pauseCarousel()"
-    (mouseleave)="resumeCarousel()">
+  <!-- Hero: banner carousel + two offer tiles, with the category strip underneath (bento) -->
+  <section class="home-hero" [attr.aria-label]="t('heroLabel')">
+    <div class="home-hero__inner">
+      <div class="home-hero__bento">
 
-    <!-- Carousel Slides -->
-    <div class="carousel-container relative w-full h-full">
-      @for (slide of heroSlides; track slide.id; let i = $index) {
-      <div class="carousel-slide absolute inset-0 w-full h-full transition-all duration-700 ease-in-out"
-        [class.active]="currentSlide === i"
-        [class.prev]="heroSlides.length > 1 && currentSlide === (i + 1) % heroSlides.length"
-        [class.next]="heroSlides.length > 1 && currentSlide === (i - 1 + heroSlides.length) % heroSlides.length">
-
-        <!-- Background Image with Overlay -->
-        <div class="absolute inset-0 w-full h-full">
-          <div class="img-container w-full h-full">
-            <img [src]="slide.image" [alt]="slide.title" 
-              [loading]="i === 0 ? 'eager' : 'lazy'"
-              [attr.fetchpriority]="i === 0 ? 'high' : 'auto'"
-              (load)="$event.target.classList.add('loaded')"
-              (error)="$event.target.classList.add('loaded')" 
-              class="w-full h-full object-cover"
-              >
-            <!-- <div class="img-loading"></div> -->
+        <!-- Banners are finished artworks: shown whole (16:9), nothing drawn over them, the whole banner is the link -->
+        <div class="hero-banner" aria-roledescription="carousel"
+          (mouseenter)="pauseCarousel()" (mouseleave)="resumeCarousel()"
+          (focusin)="pauseCarousel()" (focusout)="resumeCarousel()">
+          <div #heroTrack class="hero-banner__track" (scroll)="onHeroScroll()">
+            @for (slide of heroSlides; track slide.id; let i = $index) {
+              @if (slide.link.external) {
+                <a class="hero-banner__slide" [href]="slide.link.external" target="_blank" rel="noopener"
+                  aria-roledescription="slide" [attr.aria-label]="(i + 1) + ' / ' + heroSlides.length + ' — ' + slide.alt">
+                  @if (slide.image) {
+                    <img [src]="slide.image" [alt]="slide.alt" [attr.loading]="i === 0 ? 'eager' : 'lazy'"
+                      [attr.fetchpriority]="i === 0 ? 'high' : 'auto'" decoding="async" width="1600" height="900">
+                  }
+                </a>
+              } @else {
+                <a class="hero-banner__slide" [routerLink]="slide.link.path" [queryParams]="slide.link.queryParams"
+                  aria-roledescription="slide" [attr.aria-label]="(i + 1) + ' / ' + heroSlides.length + ' — ' + slide.alt">
+                  @if (slide.image) {
+                    <img [src]="slide.image" [alt]="slide.alt" [attr.loading]="i === 0 ? 'eager' : 'lazy'"
+                      [attr.fetchpriority]="i === 0 ? 'high' : 'auto'" decoding="async" width="1600" height="900">
+                  }
+                </a>
+              }
+            }
           </div>
-          <!-- Dark overlay for better text readability -->
-          <div class="absolute inset-0 bg-gradient-to-r from-black/70 via-black/50 to-transparent"></div>
-        </div>
 
-        <!-- Slide Content -->
-        <div class="relative z-10 h-full flex items-center py-20 sm:py-0">
-          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full" style="min-height: 400px;">
-            <div class="max-w-3xl space-y-4 sm:space-y-6 md:space-y-8">
-
-              <!-- Trust Badge -->
-              <div class="slide-content-animate" style="animation-delay: 0.1s;">
-                <div
-                  class="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-2 sm:px-5 sm:py-2.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20">
-                  <div class="flex items-center gap-1">
-                    <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" fill="currentColor" viewBox="0 0 20 20">
-                      <path fill-rule="evenodd"
-                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                        clip-rule="evenodd"></path>
-                    </svg>
-                    <span class="text-xs sm:text-sm font-semibold text-white">{{t('trustedBy')}} 25,000+</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Main Heading -->
-              <div class="slide-content-animate" style="animation-delay: 0.2s;">
-                <h2
-                  class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-extrabold text-white leading-tight">
-                  {{slide.title}}
-                  <span class="block text-[#b9a779] mt-1 sm:mt-2"
-                    style="text-shadow: 0 0 20px rgba(185, 167, 121, 0.5);">
-                    {{slide.titleHighlight}}
-                  </span>
-                  <span class="block mt-1 sm:mt-2">{{slide.titleEnd}}</span>
-                </h2>
-              </div>
-
-              <!-- Subtitle -->
-              <div class="slide-content-animate" style="animation-delay: 0.3s;">
-                <p class="text-sm sm:text-base md:text-lg lg:text-xl text-white/90 max-w-2xl leading-relaxed">
-                  {{slide.subtitle}}
-                </p>
-              </div>
-
-              <!-- CTA Buttons -->
-              <div class="slide-content-animate flex flex-col sm:flex-row gap-3 sm:gap-4"
-                style="animation-delay: 0.4s;">
-                <button [routerLink]="slide.productUrl"
-                  class="group relative inline-flex items-center justify-center px-6 py-3 sm:px-8 sm:py-4 text-sm sm:text-base font-semibold text-white rounded-xl sm:rounded-2xl transition-all duration-300 shadow-lg hover:shadow-xl active:scale-95 sm:hover:scale-105"
-                  style="background: linear-gradient(135deg, #054239 0%, rgba(5, 66, 57, 0.85) 100%); box-shadow: 0 4px 20px rgba(5, 66, 57, 0.4);">
-
-                  <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white mr-2 transition-transform group-hover:translate-x-1" version="1.1"
-                    id="shopping_x5F_carts_1_" xmlns="http://www.w3.org/2000/svg" x="0" y="0" viewBox="0 0 128 128"
-                    style="enable-background:new 0 0 128 128" xml:space="preserve">
-                    <style>
-                      .st0 {
-                        display: none
-                      }
-
-                      .st1 {
-                        display: inline
-                      }
-
-                      .st2 {
-                        fill: #fff
-                      }
-                    </style>
-                    <g id="_x34__1_">
-                      <path class="st2"
-                        d="M45.3 81.2h78V43.7L35.9 25.4l-3.1-12.9-12.6-4.2c0-.2.1-.3.1-.5 0-4.3-3.5-7.8-7.8-7.8S4.7 3.5 4.7 7.8s3.5 7.8 7.8 7.8c1.8 0 3.4-.6 4.7-1.6l9.4 4.7L39 78l-12.5 9.4V103l5.7 7.1c-1.6 1.9-2.5 4.3-2.5 7 0 6 4.9 10.9 10.9 10.9s10.9-4.9 10.9-10.9-4.9-10.9-10.9-10.9c-.9 0-1.8.1-2.6.3l-2.1-3.4h65.6l3.6 6c-2.2 2-3.6 4.9-3.6 8.1 0 6 4.9 10.9 10.9 10.9s10.9-4.9 10.9-10.9-4.9-10.9-10.9-10.9h-.3l-1.3-3.1h12.5V97H32.8v-6.2l12.5-9.6zm0-6.3-4.6-21.4.6 3L59.8 58l3.8 17H45.3zm21.8 0-3.7-16.7 18.1 1.4 1.4 15.3H67.1zm18.8 0-1.4-15 17 1.3v13.7H85.9zm31.2-15.6v15.6h-12.5V61.5l12.5 1v-3.2l-12.5-1V44.4l12.5 2.4v12.5zM35.9 31.2l65.6 12.6V58l-17.3-1.4-1.5-16.4-3.1-.6 1.6 16.8-18.5-1.5-4.3-19.3-3.7-.7 4.4 19.7-18.5-1.5-4.7-21.9zm76.5 81.2c2.6 0 4.7 2.1 4.7 4.7s-2.1 4.7-4.7 4.7-4.7-2.1-4.7-4.7 2.1-4.7 4.7-4.7zm-71.8 0c2.6 0 4.7 2.1 4.7 4.7s-2.1 4.7-4.7 4.7-4.7-2.1-4.7-4.7 2.1-4.7 4.7-4.7z"
-                        id="icon_11_" />
-                    </g>
-                  </svg>
-                  &nbsp;
-                  {{slide.ctaPrimary}}
-                </button>
-                <button (click)="learnMore()"
-                  class="group inline-flex items-center justify-center px-6 py-3 sm:px-8 sm:py-4 text-sm sm:text-base font-semibold text-white bg-white/10 backdrop-blur-md border-2 rounded-xl sm:rounded-2xl hover:bg-white/20 transition-all duration-300 active:scale-95 sm:hover:scale-105"
-                  style="border-color: #b9a779;">
-                  <svg class="w-4 h-4 sm:w-5 sm:h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                  </svg>
-                  {{slide.ctaSecondary}}
-                </button>
-              </div>
-
-
+          @if (heroSlides.length > 1) {
+            <button type="button" class="hero-banner__arrow hero-banner__arrow--prev" (click)="prevSlide()"
+              [attr.aria-label]="t('prevBanner')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 19l-7-7 7-7" /></svg>
+            </button>
+            <button type="button" class="hero-banner__arrow hero-banner__arrow--next" (click)="nextSlide()"
+              [attr.aria-label]="t('nextBanner')">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+            <div class="hero-banner__dots">
+              @for (slide of heroSlides; track slide.id; let i = $index) {
+                <button type="button" [class.is-active]="currentSlide === i" (click)="goToSlide(i)"
+                  [attr.aria-label]="t('goToBanner') + ' ' + (i + 1)" [attr.aria-current]="currentSlide === i"></button>
+              }
             </div>
+          }
+        </div>
+
+        <div class="hero-tiles">
+          <a class="hero-tile hero-tile--green" routerLink="/product">
+            <span class="hero-tile__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7zM7 19a2 2 0 100-4 2 2 0 000 4zm10 0a2 2 0 100-4 2 2 0 000 4z" /></svg>
+            </span>
+            <span class="hero-tile__text">
+              <strong>{{ shipping.offerText(currentLanguage()) ?? t('heroShippingFallback') }}</strong>
+              <small>{{ t('heroShippingSub') }}</small>
+            </span>
+            <span class="hero-tile__cta">{{ t('startShopping') }}</span>
+            @if (freeShippingThreshold) {
+              <span class="hero-tile__big" aria-hidden="true">{{ freeShippingThreshold }}</span>
+            }
+          </a>
+          <a class="hero-tile hero-tile--gold" routerLink="/product"
+            [queryParams]="{ bestDiscount: 'true', sortBy: 'bestDiscount' }">
+            <span class="hero-tile__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M20 12l-8 8-9-9V3h8zM7.5 7.5h.01" /></svg>
+            </span>
+            <span class="hero-tile__text">
+              <strong>{{ t('heroDealsTitle') }}</strong>
+              <small>{{ t('heroDealsSub') }}</small>
+            </span>
+            <span class="hero-tile__cta">{{ t('shopSale') }}</span>
+            <span class="hero-tile__big" aria-hidden="true">%</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Category strip (replaces the old phone-only category grid) -->
+      <nav class="hero-cats" [attr.aria-label]="t('shopByCategory')">
+        <h2 class="hero-cats__title">{{ t('shopByCategory') }}</h2>
+        @if (isLoadingCategories) {
+          <div class="hero-cats__list" aria-hidden="true">
+            @for (skeleton of [1,2,3,4,5,6]; track skeleton) {
+              <span class="hero-cat hero-cat--skeleton"><span class="hero-cat__img"></span><span class="hero-cat__bar"></span></span>
+            }
           </div>
-        </div>
-      </div>
-      }
-    </div>
-
-    <!-- Carousel Controls -->
-    <div
-      class="absolute inset-y-0 left-0 right-0 z-20 flex items-center justify-between px-2 sm:px-4 md:px-8 pointer-events-none">
-      <!-- Previous Button -->
-      <button (click)="prevSlide()"
-        aria-label="Previous slide"
-        class="pointer-events-auto w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white hover:bg-white/30 active:bg-white/40 transition-all duration-300 active:scale-95 sm:hover:scale-110 group shadow-lg">
-        <svg class="w-5 h-5 sm:w-6 sm:h-6 transition-transform group-hover:-translate-x-0.5" fill="none"
-          stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"></path>
-        </svg>
-      </button>
-
-      <!-- Next Button -->
-      <button (click)="nextSlide()"
-        aria-label="Next slide"
-        class="pointer-events-auto w-10 h-10 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-full bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white hover:bg-white/30 active:bg-white/40 transition-all duration-300 active:scale-95 sm:hover:scale-110 group shadow-lg">
-        <svg class="w-5 h-5 sm:w-6 sm:h-6 transition-transform group-hover:translate-x-0.5" fill="none"
-          stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
-        </svg>
-      </button>
-    </div>
-
-    <!-- Slide Indicators -->
-    <div
-      class="absolute bottom-4 sm:bottom-6 md:bottom-8 left-1/2 transform -translate-x-1/2 z-20 flex items-center gap-1.5 sm:gap-2 md:gap-3 px-4 py-2 sm:py-2.5 rounded-full bg-black/20 backdrop-blur-sm">
-      @for (slide of heroSlides; track slide.id; let i = $index) {
-      <button (click)="goToSlide(i)"
-        class="group relative h-1.5 sm:h-2 rounded-full transition-all duration-300 hover:bg-white/80"
-        [class.w-6]="currentSlide === i" [class.sm:w-8]="currentSlide === i" [class.w-1.5]="currentSlide !== i"
-        [class.sm:w-2]="currentSlide !== i" [class.bg-white]="currentSlide === i"
-        [class.bg-white]="currentSlide !== i" [attr.aria-label]="'Go to slide ' + (i + 1)">
-        <span class="sr-only">Slide {{i + 1}}</span>
-      </button>
-      }
-    </div>
-
-    <!-- Scroll Indicator -->
-    <div class="absolute bottom-4 sm:bottom-6 md:bottom-8 right-4 sm:right-6 md:right-8 z-10 hidden lg:block">
-      <div class="flex flex-col items-center gap-2 text-white/70">
-        <span class="text-xs font-medium">{{t('scroll')}}</span>
-        <div class="w-6 h-10 border-2 border-current rounded-full flex justify-center p-1">
-          <div class="w-1.5 h-3 bg-current rounded-full animate-bounce"></div>
-        </div>
-      </div>
+        } @else if (categoriesLoadFailed) {
+          <p class="hero-cats__error" role="alert">{{ t('categoriesLoadFailed') }}</p>
+        } @else {
+          <div class="hero-cats__list">
+            @for (cat of categoriesWithImages; track cat.id) {
+              <button type="button" class="hero-cat" (click)="goToCategoryTile(cat)">
+                <span class="hero-cat__img">
+                  <img [src]="resolveCategoryTileImage(cat.image)" alt="" loading="lazy" decoding="async">
+                </span>
+                <span class="hero-cat__name">{{ getCategoryTileTitle(cat) }}</span>
+              </button>
+            }
+            <a class="hero-cat hero-cat--all" routerLink="/product">
+              <span class="hero-cat__img" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+              </span>
+              <span class="hero-cat__name">{{ t('allCategories') }}</span>
+            </a>
+          </div>
+        }
+      </nav>
     </div>
   </section>
-
-<!-- Mobile Categories Tiles (after hero) -->
-<section class="mobile-categories-tiles-section lg:hidden py-6 bg-base-100">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6">
-    <h2 class="text-xl font-bold text-base-content mb-4" [class.text-right]="currentLanguage() === 'ar'">
-      {{ currentLanguage() === 'ar' ? 'الفئات' : 'Categories' }}
-    </h2>
-
-    @if (isLoadingCategories) {
-      <div class="mobile-categories-grid">
-        @for (skeleton of [1,2,3,4]; track skeleton) {
-          <div class="mobile-category-skeleton">
-            <div class="mobile-category-overlay"></div>
-            <div class="mobile-category-title">
-              <div style="height:20px;width:90px;background:rgba(255,255,255,.35);border-radius:6px;"></div>
-            </div>
-          </div>
-        }
-      </div>
-    } @else if (categoriesLoadFailed) {
-      <p role="alert">{{ currentLanguage() === 'ar' ? 'تعذر تحميل الفئات. تحقق من اتصالك.' : 'Unable to load categories. Check your connection.' }}</p>
-    } @else {
-      <div class="mobile-categories-grid">
-        @for (cat of categoriesWithImages; track cat.id) {
-          <button
-            type="button"
-            class="mobile-category-tile"
-            (click)="goToCategoryTile(cat)"
-            [attr.aria-label]="(currentLanguage() === 'ar' ? 'اذهب إلى فئة ' : 'Go to category ') + getCategoryTileTitle(cat)"
-          >
-            <img
-              [src]="resolveCategoryTileImage(cat.image)"
-              [alt]="getCategoryTileTitle(cat)"
-              loading="lazy"
-              (load)="$event.target.classList.add('loaded')"
-              (error)="$event.target.classList.add('loaded')"
-            />
-
-            <div class="mobile-category-overlay"></div>
-
-            <div class="mobile-category-title">
-              <span>{{ getCategoryTileTitle(cat) }}</span>
-            </div>
-          </button>
-        }
-      </div>
-    }
-  </div>
-</section>
 
   <!-- Featured Products Section -->
   <section class="featured-section py-20 relative overflow-hidden">

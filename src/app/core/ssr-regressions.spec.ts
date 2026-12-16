@@ -119,7 +119,7 @@ describe('Cart, products, and navbar SSR regressions', () => {
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('.mobile-category-skeleton')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.hero-cat--skeleton')).not.toBeNull();
 
     http.expectOne(request => request.url.endsWith('categories-with-images')).flush([
       { id: 1, name: 'Paper', nameAr: 'ورقيات' }
@@ -128,8 +128,8 @@ describe('Cart, products, and navbar SSR regressions', () => {
     await fixture.whenStable();
 
     expect(() => fixture.checkNoChanges()).not.toThrow();
-    expect(fixture.nativeElement.querySelector('.mobile-category-skeleton')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.mobile-category-title').textContent).toContain('ورقيات');
+    expect(fixture.nativeElement.querySelector('.hero-cat--skeleton')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.hero-cat__name').textContent).toContain('ورقيات');
     http.verify();
     fixture.destroy();
   });
