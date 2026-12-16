@@ -1,365 +1,176 @@
-import { ChangeDetectorRef, Component, DestroyRef, OnInit, OnDestroy, PLATFORM_ID, inject, signal } from '@angular/core';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, OnInit, PLATFORM_ID,
+  computed, effect, inject, signal, viewChild
+} from '@angular/core';
+import { DatePipe, DecimalPipe, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterModule, ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription, catchError, of } from 'rxjs';
 import { ProductService } from '../product/product-service';
 import { ProductDto, ProductSummaryDto } from '../product/product.models';
-import { Observable, catchError, of, Subscription } from 'rxjs';
+import { ProductDetailDto, ProductVariantDto, ProductVariantValueDto } from '../../admin/product/product.models';
 import { CartService } from '../../core/service/cart-service';
 import { ShippingService } from '../../core/service/shipping.service';
 import { WishlistService } from '../../core/service/wishlist-service';
 import { ToastService } from '../../services/toast.service';
 import { ToastComponent } from '../../core/components/toast/toast.component';
-import { ServiceAuth } from '../../auth/service-auth';
-import { RatingDto } from '../../admin/product/product.models';
+import { ProductCard } from '../../core/components/product-card/product-card';
 import { SeoService } from '../../core/seo/seo.service';
 import { productDescription, productGraph, productName } from '../../core/seo/seo.schema';
 import { SITE } from '../../core/seo/seo.config';
 
+type Lang = 'ar' | 'en';
+type Choices = Record<number, number>;
+
+/** How many products the "same section" row shows; one extra is requested in case the current product comes back. */
+const RELATED_COUNT = 8;
+/** At or below this many pieces the page says "only N left". */
+const LOW_STOCK = 5;
+
+const TRANSLATIONS = {
+  ar: {
+    breadcrumb: 'مسار التنقل', home: 'الرئيسية', product: 'منتج',
+    loadingProduct: 'جارٍ تحميل المنتج...', noImage: 'صورة المنتج غير متوفرة',
+    previousImage: 'الصورة السابقة', nextImage: 'الصورة التالية', productImage: 'صورة المنتج', productImages: 'صور المنتج',
+    currency: 'د.ك', youSave: 'وفّر', inStock: 'متوفر', outOfStock: 'نفدت الكمية', onlyLeftBefore: 'بقي', onlyLeftAfter: 'فقط',
+    addToCart: 'أضف إلى السلة', buyNow: 'اشتري الآن', inCart: 'في السلة',
+    decreaseQuantity: 'تقليل الكمية', increaseQuantity: 'زيادة الكمية',
+    addToWishlist: 'أضف إلى المفضلة', removeFromWishlist: 'إزالة من المفضلة',
+    addedToWishlist: 'تمت إضافة المنتج إلى المفضلة', removedFromWishlist: 'تمت إزالة المنتج من المفضلة',
+    addedToCart: 'تمت الإضافة إلى السلة', hasBeenAdded: 'تمت إضافته إلى سلة التسوق الخاصة بك',
+    stockLimit: 'حد المخزون', onlyAvailable: 'متوفر فقط', itemsAvailable: 'قطعة',
+    delivery: 'التوصيل', deliveryAtCheckout: 'تظهر رسوم التوصيل عند إتمام الطلب', deliveryAllKuwait: 'توصيل لجميع مناطق الكويت',
+    returns: 'الإرجاع خلال 24 ساعة', returnsNote: 'إذا وصل المنتج تالفاً أو غير مطابق، نتحمل التكلفة.', returnsLink: 'الشروط',
+    payment: 'الدفع', paymentMethods: 'بطاقة أو الدفع عند الاستلام',
+    aboutProduct: 'عن المنتج', readMore: 'اقرأ المزيد', showLess: 'عرض أقل', noDescription: 'لا يوجد وصف متاح',
+    specifications: 'المواصفات', reviews: 'التقييمات', reviewsCount: 'تقييم', rating: 'التقييم',
+    sameSection: 'من نفس القسم', viewAll: 'عرض الكل',
+  },
+  en: {
+    breadcrumb: 'Breadcrumb', home: 'Home', product: 'Product',
+    loadingProduct: 'Loading product...', noImage: 'Product image unavailable',
+    previousImage: 'Previous image', nextImage: 'Next image', productImage: 'Product image', productImages: 'Product images',
+    currency: 'KWD', youSave: 'Save', inStock: 'In stock', outOfStock: 'Out of stock', onlyLeftBefore: 'Only', onlyLeftAfter: 'left',
+    addToCart: 'Add to cart', buyNow: 'Buy now', inCart: 'in cart',
+    decreaseQuantity: 'Decrease quantity', increaseQuantity: 'Increase quantity',
+    addToWishlist: 'Add to wishlist', removeFromWishlist: 'Remove from wishlist',
+    addedToWishlist: 'Added to wishlist', removedFromWishlist: 'Removed from wishlist',
+    addedToCart: 'Added to cart', hasBeenAdded: 'has been added to your cart',
+    stockLimit: 'Stock limit', onlyAvailable: 'Only', itemsAvailable: 'available',
+    delivery: 'Delivery', deliveryAtCheckout: 'Delivery fees are shown at checkout', deliveryAllKuwait: 'Delivery across Kuwait',
+    returns: 'Returns within 24 hours', returnsNote: 'If it arrives damaged or wrong, we cover the cost.', returnsLink: 'Terms',
+    payment: 'Payment', paymentMethods: 'Card or cash on delivery',
+    aboutProduct: 'About this product', readMore: 'Read more', showLess: 'Show less', noDescription: 'No description available',
+    specifications: 'Specifications', reviews: 'Reviews', reviewsCount: 'reviews', rating: 'Rating',
+    sameSection: 'From the same section', viewAll: 'View all',
+  },
+} as const;
+type TextKey = keyof typeof TRANSLATIONS['ar'];
+
+/** Same matching rule as CartService: a cart line is this product with exactly these chosen options. */
+function choicesKey(choices: Choices | undefined): string {
+  return Object.keys(choices ?? {}).map(Number).sort((a, b) => a - b).map(k => `${k}:${choices![k]}`).join('|');
+}
+
 @Component({
   selector: 'app-product-detail',
-  standalone: true,
-  imports: [CommonModule, RouterModule, ToastComponent],
+  imports: [RouterLink, DecimalPipe, DatePipe, ToastComponent, ProductCard],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './product-detail.html',
-  styleUrl: './product-detail.css'
+  styleUrl: './product-detail.css',
 })
 export class ProductDetail implements OnInit, OnDestroy {
   readonly shipping = inject(ShippingService);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly destroyRef = inject(DestroyRef);
-  private readonly changeDetector = inject(ChangeDetectorRef);
-  private productService = inject(ProductService);
-  private route = inject(ActivatedRoute);
-  private router = inject(Router);
-  private cartService = inject(CartService);
-  private wishlistService = inject(WishlistService);
-  public authService = inject(ServiceAuth);
-  public toastService = inject(ToastService);
+  private readonly productService = inject(ProductService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly cartService = inject(CartService);
+  private readonly wishlistService = inject(WishlistService);
+  private readonly toastService = inject(ToastService);
   private readonly seo = inject(SeoService);
+
+  readonly currentLanguage = signal<Lang>('ar');
+  readonly isLoading = signal(true);
+  readonly errorMessage = signal('');
+  readonly product = signal<ProductDto | null>(null);
+  readonly relatedProducts = signal<ProductSummaryDto[]>([]);
+  readonly isInWishlist = signal(false);
+  readonly selectedImage = signal(0);
+  readonly choices = signal<Choices>({});
+  readonly showFullDescription = signal(false);
+  /** Phone only: the small buy bar shows once the main buy row has scrolled up out of view. */
+  readonly buyBarVisible = signal(false);
+
+  private readonly cartItems = this.cartService.getCartItemsSignal();
+  private readonly buyRow = viewChild<ElementRef<HTMLElement>>('buyRow');
+  private readonly track = viewChild<ElementRef<HTMLElement>>('track');
+  private buyRowObserver?: IntersectionObserver;
+  private productRequest?: Subscription;
+  private relatedRequest?: Subscription;
   private languageCheckInterval?: ReturnType<typeof setInterval>;
-  private readonly handleStorageChange = (event: StorageEvent) => {
-    if (event.key === 'language') this.applyLanguage(event.newValue);
-  };
 
-  private applyLanguage(language: string | null): void {
-    if ((language === 'ar' || language === 'en') && language !== this.currentLanguage()) {
-      this.currentLanguage.set(language);
-      this.updateRelatedProductsLanguage();
-    }
+  readonly images = computed(() => (this.product()?.images ?? []).filter(Boolean));
+  readonly name = computed(() => this.localName(this.product()));
+  readonly description = computed(() => {
+    const p = this.product();
+    const text = this.currentLanguage() === 'ar' ? (p?.descriptionAr || p?.description) : (p?.description || p?.descriptionAr);
+    return text?.trim() || this.t('noDescription');
+  });
+  readonly sectionName = computed(() => {
+    const p = this.product();
+    if (!p) return '';
+    return this.currentLanguage() === 'ar'
+      ? (p.subCategoryNameAr || p.subCategoryName || p.categoryNameAr || p.categoryName)
+      : (p.subCategoryName || p.subCategoryNameAr || p.categoryName || p.categoryNameAr);
+  });
+  /** Only real choices: a group with a single value (often just ".") is not a choice and is not shown. */
+  readonly options = computed(() =>
+    (this.product()?.variants ?? []).filter(v => v.id != null && (v.values ?? []).filter(x => x.id != null).length > 1));
+  readonly specs = computed(() => this.product()?.productDetails ?? []);
+  readonly reviews = computed(() => this.product()?.ratings ?? []);
+  readonly hasReviews = computed(() => (this.product()?.totalReviews ?? 0) > 0 && (this.product()?.averageRating ?? 0) > 0);
+  /** The price the server charges: the product price, whatever option is picked. */
+  readonly price = computed(() => this.product()?.newPrice ?? 0);
+  readonly oldPrice = computed(() => {
+    const p = this.product();
+    return p && p.oldPrice > p.newPrice && p.newPrice > 0 ? p.oldPrice : 0;
+  });
+  readonly discountPercent = computed(() => this.oldPrice() ? Math.round((1 - this.price() / this.oldPrice()) * 100) : 0);
+  readonly stockState = computed<'out' | 'low' | 'ok'>(() => {
+    const p = this.product();
+    if (!p || !p.isInStock || p.totalInStock <= 0) return 'out';
+    return p.totalInStock <= LOW_STOCK ? 'low' : 'ok';
+  });
+  /** The cart line for this product with the options picked right now. */
+  readonly cartLine = computed(() => {
+    const p = this.product();
+    if (!p) return undefined;
+    const key = choicesKey(this.choices());
+    return this.cartItems().find(item => item.productId === p.id && choicesKey(item.selectedVariants) === key);
+  });
+  /** Pieces of this product already in the cart, across every option. */
+  private readonly inCartTotal = computed(() => {
+    const id = this.product()?.id;
+    return this.cartItems().filter(item => item.productId === id).reduce((sum, item) => sum + item.quantity, 0);
+  });
+  readonly canAddMore = computed(() => this.stockState() !== 'out' && this.inCartTotal() < (this.product()?.totalInStock ?? 0));
+
+  constructor() {
+    effect(() => this.watchBuyRow(this.buyRow()?.nativeElement));
   }
 
-  private readonly updateLanguage = () => {
-    try {
-      this.applyLanguage(window.localStorage.getItem('language'));
-    } catch {
-      // Keep the default language when browser storage is blocked.
-    }
-  };
-
-  // Language management
-  currentLanguage = signal<'ar' | 'en'>('ar');
-
-  // Translations object
-  translations = {
-    ar: {
-      breadcrumb: 'مسار التنقل',
-      loadingProduct: 'جارٍ تحميل المنتج...',
-      noImage: 'صورة المنتج غير متوفرة',
-      previousImage: 'الصورة السابقة',
-      nextImage: 'الصورة التالية',
-      productImage: 'صورة المنتج',
-      productImages: 'صور المنتج',
-      galleryCaption: 'من اختيارات الجوهرة',
-      discountLabel: 'خصم',
-      productPrice: 'سعر المنتج',
-      currency: 'د.ك',
-      chooseQuantity: 'حدد الكمية المناسبة لطلبك',
-      decreaseQuantity: 'تقليل الكمية',
-      increaseQuantity: 'زيادة الكمية',
-      productInformation: 'معلومات المنتج',
-      home: 'الرئيسية',
-      category: 'الفئة',
-      product: 'منتج',
-      inStock: 'متوفر',
-      outOfStock: 'غير متوفر',
-      available: 'متوفر',
-      inCart: 'في السلة:',
-      quantity: 'الكمية',
-      addToCart: 'أضف إلى السلة',
-      buyNow: 'اشتري الآن',
-      details: 'التفاصيل',
-      specifications: 'المواصفات',
-      reviews: 'التقييمات',
-      shippingInfo: 'معلومات الشحن',
-      returnPolicy: 'سياسة الإرجاع',
-      keyFeatures: 'المميزات الرئيسية',
-      readMore: 'اقرأ المزيد',
-      showLess: 'عرض أقل',
-      noDescription: 'لا يوجد وصف متاح',
-      verifiedPurchase: 'شراء موثق',
-      reviewsCount: 'تقييم',
-      youSave: 'وفرت',
-      freeShipping: 'شحن مجاني',
-      onOrdersOver: 'للطلبات أكثر من',
-      fastDelivery: 'توصيل سريع',
-      businessDays: 'أيام عمل',
-      easyReturns: 'إرجاع سهل',
-      dayReturnPolicy: 'إرجاع خلال 24 ساعة',
-      deliveryAllKuwait: 'توصيل لجميع مناطق الكويت',
-      deliveryTimeOnConfirm: 'وقت التوصيل يُحدد عند تأكيد الطلب',
-      rescheduleFeesIfAbsent: 'إعادة جدولة التوصيل برسوم إضافية عند الغياب',
-      returnExchangePolicyTitle: 'سياسة الإرجاع والاستبدال',
-      returnIntro: 'نحرص على رضاكم الكامل ونلتزم بسياسة إرجاع واستبدال واضحة.',
-      returnWindow: 'حقكم طلب الإرجاع أو الاستبدال خلال 24 ساعة من استلام الطلب.',
-      returnConditions: 'شروط الإرجاع والاستبدال:',
-      returnCondition1: 'المنتج بحالته الأصلية وغير مستخدم وغير مفتوح وبالتغليف الأصلي',
-      returnCondition2: 'المنتجات الاستهلاكية ومواد التنظيف والورقيات لا تُسترجع إذا فُتحت أو استُخدمت (لأسباب السلامة والصحة العامة)',
-      returnStoreResponsibility: 'إذا وصل المنتج تالفاً أو لا يطابق الطلب، تتحمل المتجر تكلفة الاستبدال أو الإرجاع كاملة.',
-      returnCustomerResponsibility: 'إذا رغب العميل بالإرجاع دون أي خطأ من المتجر، يتحمل العميل رسوم التوصيل.',
-      returnRefundProcess: 'يتم استرداد المبلغ بنفس وسيلة الدفع المستخدمة للشراء، أو كما يُتفق عليه مع خدمة العملاء.',
-      deliveryPolicyTitle: 'سياسة التوصيل',
-      deliveryAllRegions: 'توصيل سريع لجميع مناطق الكويت',
-      deliveryTimeSpecified: 'وقت التوصيل يُحدد عند تأكيد الطلب',
-      deliveryAbsentReschedule: 'في حال غياب العميل عند الاستلام، يحق للمتجر إعادة جدولة التوصيل برسوم إضافية.',
-      relatedProducts: 'منتجات ذات صلة',
-      loginRequired: 'تسجيل الدخول مطلوب',
-      pleaseLogin: 'يرجى تسجيل الدخول أولاً لكتابة تقييم',
-      login: 'تسجيل الدخول',
-      checkingRating: 'جاري التحقق من تقييمك...',
-      yourReview: 'تقييمك',
-      submitted: 'تم الإرسال',
-      rateFromDeliveredOrder: 'يمكنك تقييم المنتج من صفحة طلباتي بعد تسليم الطلب.',
-      myOrders: 'طلباتي',
-      rating: 'التقييم',
-      submittedOn: 'تم الإرسال في',
-      basedOn: 'بناءً على',
-      reviewsText: 'تقييم',
-      removeFromCart: 'إزالة من السلة',
-      cartUpdated: 'تم تحديث السلة',
-      addedToCart: 'تمت الإضافة إلى السلة',
-      hasBeenAdded: 'تمت إضافته إلى سلة التسوق الخاصة بك',
-      error: 'خطأ',
-      failedToAdd: 'فشل إضافة المنتج إلى السلة',
-      outOfStockMsg: 'هذا المنتج غير متوفر حالياً',
-      selectionRequired: 'الاختيار مطلوب',
-      pleaseSelectAll: 'يرجى اختيار جميع خيارات المتغيرات',
-      stockLimit: 'حد المخزون',
-      onlyAvailable: 'متوفر فقط',
-      itemsAvailable: 'عنصر متوفر',
-      removed: 'تمت الإزالة',
-      hasBeenRemoved: 'تمت إزالته من السلة',
-      addToWishlist: 'أضف إلى المفضلة',
-      removeFromWishlist: 'إزالة من المفضلة',
-      addedToWishlist: 'تمت إضافة المنتج إلى المفضلة',
-      removedFromWishlist: 'تمت إزالة المنتج من المفضلة'
-    },
-    en: {
-      breadcrumb: 'Breadcrumb',
-      loadingProduct: 'Loading product...',
-      noImage: 'Product image unavailable',
-      previousImage: 'Previous image',
-      nextImage: 'Next image',
-      productImage: 'Product image',
-      productImages: 'Product images',
-      galleryCaption: 'An Aljawhara selection',
-      discountLabel: 'Save',
-      productPrice: 'Product price',
-      currency: 'KWD',
-      chooseQuantity: 'Choose the quantity for your order',
-      decreaseQuantity: 'Decrease quantity',
-      increaseQuantity: 'Increase quantity',
-      productInformation: 'Product information',
-      home: 'Home',
-      category: 'Category',
-      product: 'Product',
-      inStock: 'In Stock',
-      outOfStock: 'Out of Stock',
-      available: 'available',
-      inCart: 'In cart:',
-      quantity: 'Quantity',
-      addToCart: 'Add to Cart',
-      buyNow: 'Buy Now',
-      details: 'Details',
-      specifications: 'Specifications',
-      reviews: 'Reviews',
-      shippingInfo: 'Shipping Info',
-      returnPolicy: 'Return Policy',
-      keyFeatures: 'Key Features',
-      readMore: 'Read More',
-      showLess: 'Show Less',
-      noDescription: 'No description available',
-      verifiedPurchase: 'Verified Purchase',
-      reviewsCount: 'reviews',
-      youSave: 'You save',
-      freeShipping: 'Free Shipping',
-      onOrdersOver: 'On orders over',
-      fastDelivery: 'Fast Delivery',
-      businessDays: 'business days',
-      easyReturns: 'Easy Returns',
-      dayReturnPolicy: '24-hour return policy',
-      deliveryAllKuwait: 'Delivery to all regions of Kuwait',
-      deliveryTimeOnConfirm: 'Delivery time specified upon order confirmation',
-      rescheduleFeesIfAbsent: 'Reschedule delivery with additional fees if absent',
-      returnExchangePolicyTitle: 'Return and Exchange Policy',
-      returnIntro: 'We are committed to customer satisfaction and maintain a clear return and exchange policy.',
-      returnWindow: 'You have the right to request a return or exchange within 24 hours of receiving your order.',
-      returnConditions: 'Return and Exchange Conditions:',
-      returnCondition1: 'Product must be in original condition, unused, unopened, and with original packaging',
-      returnCondition2: 'Consumable products, cleaning materials, or paper products cannot be returned if opened or used (for public safety and health reasons)',
-      returnStoreResponsibility: 'If the product arrives damaged or does not match the order, the store bears the full cost of exchange or return.',
-      returnCustomerResponsibility: 'If the customer wishes to return without any error from the store, the customer will bear the delivery fees.',
-      returnRefundProcess: 'Refunds are issued using the same payment method used for purchase, or as agreed with customer service.',
-      deliveryPolicyTitle: 'Delivery Policy',
-      deliveryAllRegions: 'Fast delivery to all regions of Kuwait',
-      deliveryTimeSpecified: 'Delivery time is specified upon order confirmation',
-      deliveryAbsentReschedule: 'If the customer is not present at delivery, the store reserves the right to reschedule delivery with additional fees.',
-      relatedProducts: 'Related Products',
-      loginRequired: 'Login Required',
-      pleaseLogin: 'Please login first to write a review',
-      login: 'Login',
-      checkingRating: 'Checking your rating...',
-      yourReview: 'Your Review',
-      submitted: 'Submitted',
-      rateFromDeliveredOrder: 'You can rate this product from My Orders after delivery.',
-      myOrders: 'My Orders',
-      rating: 'Rating',
-      submittedOn: 'Submitted on',
-      basedOn: 'Based on',
-      reviewsText: 'reviews',
-      removeFromCart: 'Remove from cart',
-      cartUpdated: 'Cart Updated',
-      addedToCart: 'Added to Cart',
-      hasBeenAdded: 'has been added to your cart',
-      error: 'Error',
-      failedToAdd: 'Failed to add product to cart',
-      outOfStockMsg: 'This product is currently out of stock',
-      selectionRequired: 'Selection Required',
-      pleaseSelectAll: 'Please select all variant options',
-      stockLimit: 'Stock Limit',
-      onlyAvailable: 'Only',
-      itemsAvailable: 'items available',
-      removed: 'Removed',
-      hasBeenRemoved: 'has been removed from cart',
-      addToWishlist: 'Add to wishlist',
-      removeFromWishlist: 'Remove from wishlist',
-      addedToWishlist: 'Added to wishlist',
-      removedFromWishlist: 'Removed from wishlist'
-    }
-  };
-
-  t(key: string): string {
-    const lang = this.currentLanguage();
-    return this.translations[lang][key as keyof typeof this.translations['ar']] || key;
+  t(key: TextKey): string {
+    return TRANSLATIONS[this.currentLanguage()][key];
   }
 
-  // Get product display name based on current language
-  getProductName(product: ProductDto | null): string {
-    if (!product) return this.t('product');
-    const isArabic = this.currentLanguage() === 'ar';
-    return isArabic ? (product.titleAr || product.title) : product.title;
-  }
-
-  // Get product description based on current language
-  getProductDescription(product: ProductDto | null): string {
-    if (!product) return this.t('noDescription');
-    const isArabic = this.currentLanguage() === 'ar';
-    return isArabic ? (product.descriptionAr || product.description || this.t('noDescription')) : (product.description || this.t('noDescription'));
-  }
-
-  // Get category name based on current language
-  getCategoryName(product: ProductDto | null): string {
-    if (!product) return this.t('category');
-    const isArabic = this.currentLanguage() === 'ar';
-    return isArabic ? (product.categoryNameAr || product.categoryName) : product.categoryName;
-  }
-
-  // Get subcategory name based on current language
-  getSubCategoryName(product: ProductDto | null): string {
-    if (!product) return this.t('category');
-    const isArabic = this.currentLanguage() === 'ar';
-    return isArabic ? (product.subCategoryNameAr || product.subCategoryName) : product.subCategoryName;
-  }
-
-  // Get variant name based on current language
-  getVariantName(variant: any): string {
-    if (!variant) return '';
-    const isArabic = this.currentLanguage() === 'ar';
-    return isArabic ? (variant.nameAr || variant.name) : variant.name;
-  }
-
-  // Get variant value based on current language
-  getVariantValue(value: any): string {
-    if (!value) return '';
-    const isArabic = this.currentLanguage() === 'ar';
-    return isArabic ? (value.valueAr || value.value) : value.value;
-  }
-
-  // Get product detail label based on current language
-  getProductDetailLabel(detail: any): string {
-    if (!detail) return '';
-    const isArabic = this.currentLanguage() === 'ar';
-    return isArabic ? (detail.labelAr || detail.label) : detail.label;
-  }
-
-  // Get product detail value based on current language
-  getProductDetailValue(detail: any): string {
-    if (!detail) return '';
-    const isArabic = this.currentLanguage() === 'ar';
-    return isArabic ? (detail.valueAr || detail.value) : detail.value;
-  }
-
-  // Signals for reactive state management
-  isLoading = signal(true);
-  errorMessage = signal('');
-  product = signal<ProductDto | null>(null);
-  userRating = signal<RatingDto | null>(null);
-  isCheckingRating = signal(false);
-
-  // Wishlist state
-  isInWishlist = signal(false);
-
-  // Component state
-  selectedImageIndex = 0;
-  selectedColor = { name: 'Default', code: '#000000', available: true };
-  selectedSize = 'One Size';
-  quantity = 1;
-  showFullDescription = false;
-  showSpecifications = true;
-  showReviews = false;
-  showShippingInfo = false;
-  showReturnPolicy = false;
-  
-  // Variants state
-  selectedVariants = signal<{ [variantId: number]: number }>({}); // { variantId: valueId }
-  currentPrice = signal<number>(0);
-
-  // Toast data
-  get toasts() {
-    return this.toastService.toasts$();
-  }
-
-  // Related products
-  relatedProducts: Array<{
-    id: number;
-    name: string;
-    price: number;
-    originalPrice: number | null;
-    image: string;
-    rating: number;
-    discount: number;
-  }> = [];
-  
-  // Store original related products data for language switching
-  private originalRelatedProducts: ProductSummaryDto[] = [];
-
-  ngOnInit() {
+  ngOnInit(): void {
     if (this.isBrowser) {
       this.updateLanguage();
       window.addEventListener('storage', this.handleStorageChange);
       this.languageCheckInterval = setInterval(this.updateLanguage, 500);
     }
-
-    // Get product ID from route parameters
     this.route.params.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const productId = +params['id'];
       if (productId) {
@@ -373,22 +184,20 @@ export class ProductDetail implements OnInit, OnDestroy {
     });
   }
 
-  ngOnDestroy() {
+  ngOnDestroy(): void {
     if (this.isBrowser) window.removeEventListener('storage', this.handleStorageChange);
-    if (this.languageCheckInterval) {
-      clearInterval(this.languageCheckInterval);
-    }
+    if (this.languageCheckInterval) clearInterval(this.languageCheckInterval);
+    this.buyRowObserver?.disconnect();
   }
 
-  loadProduct(id: number) {
+  loadProduct(id: number): void {
     this.productRequest?.unsubscribe();
     this.relatedRequest?.unsubscribe();
     this.isLoading.set(true);
     this.errorMessage.set('');
     this.product.set(null);
-    this.currentPrice.set(0);
-    this.originalRelatedProducts = [];
-    this.relatedProducts = [];
+    this.relatedProducts.set([]);
+    this.buyBarVisible.set(false);
 
     this.productRequest = this.productService.getProductById(id).pipe(
       takeUntilDestroyed(this.destroyRef),
@@ -411,36 +220,28 @@ export class ProductDetail implements OnInit, OnDestroy {
       if (product) {
         this.product.set(product);
         this.applySeo(product);
-        // Reset selected image index when product changes
-        this.selectedImageIndex = 0;
-        
-        // Initialize price with base price
-        this.currentPrice.set(product.newPrice);
-        
-        // Reset selected variants
-        this.selectedVariants.set({});
-
-        // Sync wishlist state from local storage
+        this.selectedImage.set(0);
+        this.showFullDescription.set(false);
+        // Real options start on their first value, so every cart line says what was picked.
+        this.choices.set(Object.fromEntries(this.options().map(o => [o.id!, o.values.find(v => v.id != null)!.id!])));
         this.isInWishlist.set(this.wishlistService.isProductInWishlist(product.id));
-        
-        // Check if product is already in cart and set quantity
-        const cartItem = this.cartService.getItemByProductId(product.id);
-        if (cartItem) {
-          this.quantity = cartItem.quantity;
-        } else {
-          this.quantity = 1;
-        }
-
-        // Check if user is authenticated and has rated this product
-        this.checkUserRating(product.id);
-
-        // Load related products from the same subcategory
-        if (product.subCategoryId) {
-          this.loadRelatedProducts(product.subCategoryId, product.id);
-        }
+        if (product.subCategoryId) this.loadRelatedProducts(product.subCategoryId, product.id);
       }
       this.isLoading.set(false);
     });
+  }
+
+  private loadRelatedProducts(subCategoryId: number, currentId: number): void {
+    this.relatedRequest = this.productService.getRandomProductsBySubCategory(subCategoryId, RELATED_COUNT + 1).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      catchError(error => {
+        console.error('Error loading related products:', error);
+        return of([] as ProductSummaryDto[]);
+      })
+    ).subscribe(products => this.relatedProducts.set(products
+      .filter(p => p.id !== currentId)
+      .slice(0, RELATED_COUNT)
+      .map(p => ({ ...p, isInWishlist: this.wishlistService.isProductInWishlist(p.id) }))));
   }
 
   /** Title, description, social preview and Product/Breadcrumb JSON-LD for this product. */
@@ -470,202 +271,106 @@ export class ProductDetail implements OnInit, OnDestroy {
     });
   }
 
-  checkUserRating(productId: number) {
-    if (!this.authService.isAuthenticated) {
-      this.userRating.set(null);
+  // ----- gallery -----
+
+  showImage(index: number): void {
+    const count = this.images().length;
+    if (!count) return;
+    const next = (index + count) % count;
+    this.selectedImage.set(next);
+    const track = this.track()?.nativeElement;
+    if (track) {
+      const sign = getComputedStyle(track).direction === 'rtl' ? -1 : 1;
+      track.scrollTo({ left: sign * next * track.clientWidth, behavior: 'smooth' });
+    }
+  }
+
+  /** Swiping the picture strip moves the thumbnails and dots with it. */
+  onTrackScroll(track: HTMLElement): void {
+    if (!track.clientWidth) return;
+    const index = Math.round(Math.abs(track.scrollLeft) / track.clientWidth);
+    if (index !== this.selectedImage() && index < this.images().length) this.selectedImage.set(index);
+  }
+
+  // ----- options -----
+
+  optionName(option: ProductVariantDto): string {
+    return this.currentLanguage() === 'ar' ? (option.nameAr || option.name) : (option.name || option.nameAr);
+  }
+
+  valueName(value: ProductVariantValueDto): string {
+    return this.currentLanguage() === 'ar' ? (value.valueAr || value.value) : (value.value || value.valueAr);
+  }
+
+  chosenValueName(option: ProductVariantDto): string {
+    const value = option.values.find(v => v.id === this.choices()[option.id!]);
+    return value ? this.valueName(value) : '';
+  }
+
+  choose(optionId: number, valueId: number): void {
+    this.choices.update(current => ({ ...current, [optionId]: valueId }));
+  }
+
+  isChosen(optionId: number, valueId: number): boolean {
+    return this.choices()[optionId] === valueId;
+  }
+
+  // ----- cart -----
+
+  addToCart(): void {
+    const product = this.product();
+    if (!product || this.stockState() === 'out') return;
+    const line = this.cartLine();
+    if (line) {
+      this.increase();
       return;
     }
-
-    this.isCheckingRating.set(true);
-    this.productService.getUserRating(productId).pipe(
-      takeUntilDestroyed(this.destroyRef),
-      catchError(error => {
-        // If 404, user hasn't rated yet - this is expected
-        if (error.status === 404) {
-          this.userRating.set(null);
-        } else {
-          console.error('Error checking user rating:', error);
-        }
-        this.isCheckingRating.set(false);
-        return of(null);
-      })
-    ).subscribe(rating => {
-      this.userRating.set(rating);
-      this.isCheckingRating.set(false);
+    if (!this.canAddMore()) {
+      this.warnStockLimit(product);
+      return;
+    }
+    const choices = this.choices();
+    this.cartService.addItem({
+      productId: product.id,
+      name: this.name(),
+      image: this.images()[0] || '/logo-mark.png',
+      price: product.newPrice,
+      quantity: 1,
+      ...(Object.keys(choices).length ? { selectedVariants: { ...choices } } : {}),
     });
+    this.toastService.success(this.t('addedToCart'), `${this.name()} ${this.t('hasBeenAdded')}`);
   }
 
-  // Image gallery methods
-  selectImage(index: number) {
-    const images = this.product()?.images || [];
-    if (index >= 0 && index < images.length) {
-      this.selectedImageIndex = index;
-    }
-  }
-
-  nextImage() {
-    const images = this.product()?.images || [];
-    if (images.length > 0) {
-      this.selectedImageIndex = (this.selectedImageIndex + 1) % images.length;
-    }
-  }
-
-  previousImage() {
-    const images = this.product()?.images || [];
-    if (images.length > 0) {
-      this.selectedImageIndex = this.selectedImageIndex === 0 
-        ? images.length - 1 
-        : this.selectedImageIndex - 1;
-    }
-  }
-
-  // Product options
-  selectColor(color: any) {
-    if (color.available) {
-      this.selectedColor = color;
-    }
-  }
-
-  selectSize(size: string) {
-    this.selectedSize = size;
-  }
-
-  // Variants selection methods
-  selectVariantValue(variantId: number, valueId: number, price: number) {
-    const current = this.selectedVariants();
-    this.selectedVariants.set({ ...current, [variantId]: valueId });
-    this.currentPrice.set(price);
-  }
-
-  isVariantValueSelected(variantId: number, valueId: number): boolean {
-    return this.selectedVariants()[variantId] === valueId;
-  }
-
-  getSelectedVariantValueId(variantId: number): number | undefined {
-    return this.selectedVariants()[variantId];
-  }
-
-  areAllVariantsSelected(): boolean {
+  increase(): void {
     const product = this.product();
-    if (!product || !product.variants || product.variants.length === 0) {
-      return true; // No variants required
+    const line = this.cartLine();
+    if (!product || !line) return;
+    if (!this.canAddMore()) {
+      this.warnStockLimit(product);
+      return;
     }
-    
-    return product.variants.every(variant => 
-      this.selectedVariants()[variant.id!] !== undefined
-    );
+    this.cartService.updateQuantity(line.id, line.quantity + 1);
   }
 
-  getFinalPrice(): number {
-    return this.currentPrice();
+  /** Going below one takes the product out of the cart. */
+  decrease(): void {
+    const line = this.cartLine();
+    if (line) this.cartService.updateQuantity(line.id, line.quantity - 1);
   }
 
-  // Quantity controls
-  increaseQuantity() {
+  buyNow(): void {
+    if (!this.product() || this.stockState() === 'out') return;
+    if (!this.cartLine()) this.addToCart();
+    this.router.navigate(['/cart']);
+  }
+
+  private warnStockLimit(product: { totalInStock: number }): void {
+    this.toastService.warning(this.t('stockLimit'), `${this.t('onlyAvailable')} ${product.totalInStock} ${this.t('itemsAvailable')}`);
+  }
+
+  toggleWishlist(): void {
     const product = this.product();
-    if (product && this.quantity < product.totalInStock) {
-      this.quantity++;
-    } else if (product && this.quantity >= product.totalInStock) {
-      this.toastService.warning(
-        this.t('stockLimit'),
-        `${this.t('onlyAvailable')} ${product.totalInStock} ${this.t('itemsAvailable')}`
-      );
-    }
-  }
-
-  decreaseQuantity() {
-    if (this.quantity > 1) {
-      this.quantity--;
-    }
-  }
-
-  // Actions
-  addToCart() {
-    const product = this.product();
-    if (!product) {
-      this.toastService.error(this.t('error'), this.t('product'));
-      return;
-    }
-
-    if (!product.isInStock) {
-      this.toastService.warning(
-        this.t('outOfStockMsg'),
-        this.t('outOfStockMsg')
-      );
-      return;
-    }
-
-    // Respect stock including existing cart quantity
-    const existingItem = this.cartService.getItemByProductId(product.id);
-    const existingQty = existingItem ? existingItem.quantity : 0;
-
-    if (existingQty >= product.totalInStock) {
-      this.toastService.warning(
-        this.t('stockLimit'),
-        `${this.t('onlyAvailable')} ${product.totalInStock} ${this.t('itemsAvailable')}`
-      );
-      return;
-    }
-
-    if (existingQty + this.quantity > product.totalInStock) {
-      const allowed = product.totalInStock - existingQty;
-      this.quantity = allowed;
-      this.toastService.warning(
-        this.t('stockLimit'),
-        `${this.t('onlyAvailable')} ${product.totalInStock} ${this.t('itemsAvailable')}`
-      );
-      return;
-    }
-
-    try {
-      const finalPrice = this.getFinalPrice();
-      const cartItem = {
-        productId: product.id,
-        name: product.title,
-        image: (product.images && product.images.length > 0) ? product.images[0] : 'https://via.placeholder.com/400x400?text=No+Image',
-        price: finalPrice,
-        quantity: this.quantity,
-        selectedVariants: this.selectedVariants()
-      };
-
-      // Check if item is already in cart (with same variants)
-      const existingItem = this.cartService.getItemByProductId(product.id);
-      
-      this.cartService.addItem(cartItem);
-      
-      if (existingItem) {
-        // Update total quantity after adding
-        const updatedItem = this.cartService.getItemByProductId(product.id);
-        const totalQuantity = updatedItem ? updatedItem.quantity : this.quantity;
-        
-        this.quantity = totalQuantity;
-        
-        this.toastService.success(
-          this.t('cartUpdated'),
-          `${product.title} - ${totalQuantity} ${this.t('inCart')}`
-        );
-      } else {
-        this.toastService.success(
-          this.t('addedToCart'),
-          `${product.title} x${this.quantity} ${this.t('hasBeenAdded')}`
-        );
-      }
-    } catch (error) {
-      this.toastService.error(
-        this.t('error'),
-        this.t('failedToAdd')
-      );
-      console.error('Error adding to cart:', error);
-    }
-  }
-
-  addToWishlist() {
-    const product = this.product();
-    if (!product) {
-      return;
-    }
-
-    // Map ProductDto to ProductSummaryDto shape for wishlist service
+    if (!product) return;
     const summary: ProductSummaryDto = {
       id: product.id,
       title: product.title,
@@ -676,244 +381,87 @@ export class ProductDetail implements OnInit, OnDestroy {
       newPrice: product.newPrice,
       isInStock: product.isInStock,
       totalInStock: product.totalInStock,
-      mainImage: (product.images && product.images.length > 0)
-        ? product.images[0]
-        : 'https://via.placeholder.com/400x400?text=No+Image',
+      mainImage: this.images()[0] || '/logo-mark.png',
       subCategoryName: product.subCategoryName,
       subCategoryNameAr: product.subCategoryNameAr,
       averageRating: product.averageRating,
       totalReviews: product.totalReviews,
       isActive: true,
-      isInWishlist: this.isInWishlist()
+      isInWishlist: this.isInWishlist(),
     };
-
     const nowInWishlist = this.wishlistService.toggleItem(summary);
     this.isInWishlist.set(nowInWishlist);
-
-    const name = this.getProductName(product);
-    if (nowInWishlist) {
-      this.toastService.success(this.t('addedToWishlist'), name);
-    } else {
-      this.toastService.success(this.t('removedFromWishlist'), name);
-    }
+    this.toastService.success(nowInWishlist ? this.t('addedToWishlist') : this.t('removedFromWishlist'), this.name());
   }
 
-  buyNow() {
-    const product = this.product();
-    console.log('Buy now:', {
-      product: product,
-      color: this.selectedColor,
-      size: this.selectedSize,
-      quantity: this.quantity
-    });
-    // Implement buy now logic
-    this.router.navigate(['/cart']);
-  }
+  // ----- related products -----
 
-  // Toggle sections
-  toggleDescription() {
-    this.showFullDescription = !this.showFullDescription;
-  }
-
-  toggleSpecifications() {
-    this.activateTab('specifications');
-  }
-
-  toggleReviews() {
-    this.activateTab('reviews');
-  }
-
-  toggleShippingInfo() {
-    this.activateTab('shipping');
-  }
-
-  toggleReturnPolicy() {
-    this.activateTab('returns');
-  }
-
-  private activateTab(tab: 'specifications' | 'reviews' | 'shipping' | 'returns'): void {
-    this.showSpecifications = tab === 'specifications';
-    this.showReviews = tab === 'reviews';
-    this.showShippingInfo = tab === 'shipping';
-    this.showReturnPolicy = tab === 'returns';
-  }
-
-  // Navigate to login
-  navigateToLogin() {
-    this.router.navigate(['/auth/login'], { 
-      queryParams: { returnUrl: this.router.url } 
-    });
-  }
-
-  // Utility methods
-  getStarsArray(rating: number): number[] {
-    return Array.from({ length: 5 }, (_, i) => i < rating ? 1 : 0);
-  }
-
-  getDiscountPercentage(): number {
-    const product = this.product();
-    if (product?.oldPrice && product?.newPrice) {
-      return Math.round(((product.oldPrice - product.newPrice) / product.oldPrice) * 100);
-    }
-    return 0;
-  }
-
-  getAverageRating(): number {
-    const product = this.product();
-    return product?.averageRating || 0;
-  }
-
-  getRatingDistribution(): { [key: number]: number } {
-    const product = this.product();
-    const ratings = product?.ratings || [];
-    const distribution: { [key: number]: number } = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-    ratings.forEach(rating => {
-      distribution[rating.ratingNumber]++;
-    });
-    return distribution;
-  }
-
-  // Math utility methods for template
-  floor(value: number): number {
-    return Math.floor(value);
-  }
-
-  round(value: number): number {
-    return Math.round(value);
-  }
-
-  // Get rating count for specific rating
-  getRatingCount(rating: number): number {
-    return this.getRatingDistribution()[rating] || 0;
-  }
-
-  // Get rating percentage for specific rating
-  getRatingPercentage(rating: number): number {
-    const count = this.getRatingCount(rating);
-    const product = this.product();
-    const totalReviews = product?.totalReviews || 0;
-    return totalReviews > 0 ? (count / totalReviews) * 100 : 0;
-  }
-
-  // Helper method to get cart status
-  isProductInCart(): boolean {
-    const product = this.product();
-    if (!product) return false;
-    return this.cartService.isProductInCart(product.id);
-  }
-
-  getCartQuantity(): number {
-    const product = this.product();
-    if (!product) return 0;
-    const cartItem = this.cartService.getItemByProductId(product.id);
-    return cartItem ? cartItem.quantity : 0;
-  }
-
-  // Increment cart quantity
-  incrementCartQuantity() {
-    const product = this.product();
-    if (!product) return;
-
-    const cartItem = this.cartService.getItemByProductId(product.id);
-    if (!cartItem) return;
-
-    const newQuantity = cartItem.quantity + 1;
-    
-    if (newQuantity > product.totalInStock) {
-      this.toastService.warning(
-        this.t('stockLimit'),
-        `${this.t('onlyAvailable')} ${product.totalInStock} ${this.t('itemsAvailable')}`
-      );
+  addRelated(product: ProductSummaryDto): void {
+    const inCart = this.cartItems().filter(item => item.productId === product.id).reduce((sum, item) => sum + item.quantity, 0);
+    if (inCart >= product.totalInStock) {
+      this.warnStockLimit(product);
       return;
     }
-
-    this.cartService.updateQuantity(cartItem.id, newQuantity);
-    this.quantity = newQuantity;
+    const name = this.localName(product);
+    this.cartService.addItem({ productId: product.id, name, image: product.mainImage || '/logo-mark.png', price: product.newPrice, quantity: 1 });
+    this.toastService.success(this.t('addedToCart'), `${name} ${this.t('hasBeenAdded')}`);
   }
 
-  // Decrement cart quantity
-  decrementCartQuantity() {
-    const product = this.product();
-    if (!product) return;
-
-    const cartItem = this.cartService.getItemByProductId(product.id);
-    if (!cartItem) return;
-
-    const newQuantity = cartItem.quantity - 1;
-    
-    if (newQuantity < 1) {
-      return;
-    }
-
-    this.cartService.updateQuantity(cartItem.id, newQuantity);
-    this.quantity = newQuantity;
+  toggleRelatedWishlist(product: ProductSummaryDto): void {
+    const nowInWishlist = this.wishlistService.toggleItem(product);
+    this.relatedProducts.update(list => list.map(p => p.id === product.id ? { ...p, isInWishlist: nowInWishlist } : p));
+    this.toastService.success(nowInWishlist ? this.t('addedToWishlist') : this.t('removedFromWishlist'), this.localName(product));
   }
 
-  // Remove from cart
-  removeFromCart() {
-    const product = this.product();
-    if (!product) return;
+  // ----- small helpers -----
 
-    const cartItem = this.cartService.getItemByProductId(product.id);
-    if (!cartItem) return;
-
-    this.cartService.removeItem(cartItem.id);
-    this.quantity = 1;
-    this.toastService.success(this.t('removed'), `${product.title} ${this.t('hasBeenRemoved')}`);
+  specLabel(detail: ProductDetailDto): string {
+    return this.currentLanguage() === 'ar' ? (detail.labelAr || detail.label) : (detail.label || detail.labelAr);
   }
 
-  // Load related products
-  private productRequest?: Subscription;
-  private relatedRequest?: Subscription;
-
-  loadRelatedProducts(subCategoryId: number, currentProductId: number) {
-    this.relatedRequest?.unsubscribe();
-    this.relatedRequest = this.productService.getRandomProductsBySubCategory(subCategoryId, 3).pipe(
-      takeUntilDestroyed(this.destroyRef),
-      catchError(error => {
-        console.error('Error loading related products:', error);
-        return of([]);
-      })
-    ).subscribe(products => {
-      // Store original products for language switching
-      this.originalRelatedProducts = products.filter(p => p.id !== currentProductId);
-      
-      // Transform to match template expectations
-      this.transformRelatedProducts();
-      this.changeDetector.markForCheck();
-    });
+  specValue(detail: ProductDetailDto): string {
+    return this.currentLanguage() === 'ar' ? (detail.valueAr || detail.value) : (detail.value || detail.valueAr);
   }
 
-  // Transform related products based on current language
-  private transformRelatedProducts() {
-    const isArabic = this.currentLanguage() === 'ar';
-    
-    this.relatedProducts = this.originalRelatedProducts.map(p => {
-      const discount = p.oldPrice && p.newPrice && p.oldPrice > p.newPrice
-        ? Math.round(((p.oldPrice - p.newPrice) / p.oldPrice) * 100)
-        : 0;
-      
-      return {
-        id: p.id,
-        name: isArabic ? (p.titleAr || p.title) : p.title,
-        price: p.newPrice,
-        originalPrice: p.oldPrice && p.oldPrice > p.newPrice ? p.oldPrice : null,
-        image: p.mainImage || 'https://via.placeholder.com/400x400?text=No+Image',
-        rating: p.averageRating || 0,
-        discount: discount
-      };
-    });
+  stars(rating: number): boolean[] {
+    return Array.from({ length: 5 }, (_, i) => i < Math.round(rating));
   }
 
-  // Update related products when language changes
-  updateRelatedProductsLanguage() {
-    if (this.originalRelatedProducts.length > 0) {
-      this.transformRelatedProducts();
-    }
+  get toasts() {
+    return this.toastService.toasts$();
   }
 
-  // Toast methods
-  onToastClose(toastId: string) {
+  onToastClose(toastId: string): void {
     this.toastService.removeToast(toastId);
+  }
+
+  private localName(product: { title: string; titleAr: string } | null): string {
+    if (!product) return this.t('product');
+    return this.currentLanguage() === 'ar' ? (product.titleAr || product.title) : (product.title || product.titleAr);
+  }
+
+  private watchBuyRow(row: HTMLElement | undefined): void {
+    this.buyRowObserver?.disconnect();
+    this.buyRowObserver = undefined;
+    if (!row || !this.isBrowser || typeof IntersectionObserver === 'undefined') return;
+    this.buyRowObserver = new IntersectionObserver(([entry]) =>
+      this.buyBarVisible.set(!entry.isIntersecting && entry.boundingClientRect.top < 0));
+    this.buyRowObserver.observe(row);
+  }
+
+  private readonly handleStorageChange = (event: StorageEvent) => {
+    if (event.key === 'language') this.applyLanguage(event.newValue);
+  };
+
+  private readonly updateLanguage = () => {
+    try {
+      this.applyLanguage(window.localStorage.getItem('language'));
+    } catch {
+      // Keep the default language when browser storage is blocked.
+    }
+  };
+
+  private applyLanguage(language: string | null): void {
+    if ((language === 'ar' || language === 'en') && language !== this.currentLanguage()) this.currentLanguage.set(language);
   }
 }

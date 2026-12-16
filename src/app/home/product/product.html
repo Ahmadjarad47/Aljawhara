@@ -185,38 +185,8 @@
     } @else {
       <div class="pgrid">
         @for (product of products$ | async; track product.id) {
-          <article class="pcard" [class.is-oos]="!product.isInStock">
-            <a class="pcard__media" [routerLink]="['/product', product.id]" tabindex="-1" aria-hidden="true">
-              <img [src]="product.mainImage || '/logo-mark.png'" [alt]="getProductName(product)" loading="lazy" decoding="async" width="400" height="400">
-              @if (discountPercent(product)) {
-                <span class="pcard__badge"><bdi dir="ltr">-{{ discountPercent(product) }}%</bdi></span>
-              }
-              @if (!product.isInStock) {
-                <span class="pcard__oos">{{ t('outOfStock') }}</span>
-              }
-            </a>
-            <button type="button" class="pcard__heart" [class.is-on]="product.isInWishlist" [attr.aria-pressed]="!!product.isInWishlist"
-                    (click)="toggleWishlist(product)" [attr.aria-label]="(product.isInWishlist ? t('removeFromWishlist') : t('addToWishlist')) + ' ' + getProductName(product)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" /></svg>
-            </button>
-            <div class="pcard__body">
-              <span class="pcard__sub">{{ currentLanguage() === 'ar' ? (product.subCategoryNameAr || product.subCategoryName) : product.subCategoryName }}</span>
-              <a class="pcard__title" [routerLink]="['/product', product.id]">{{ getProductName(product) }}</a>
-              @if (product.averageRating > 0) {
-                <span class="pcard__rating"><span aria-hidden="true">★</span> {{ product.averageRating | number:'1.1-1' }} <small>({{ product.totalReviews }})</small></span>
-              }
-              <div class="pcard__foot">
-                <span class="pcard__price">
-                  <b>{{ formatPrice(product.newPrice) }} {{ t('kwd') }}</b>
-                  @if (product.oldPrice > product.newPrice) { <s>{{ formatPrice(product.oldPrice) }}</s> }
-                </span>
-                <button type="button" class="pcard__add" [disabled]="!product.isInStock" (click)="addToCart(product)"
-                        [attr.aria-label]="t('addToCart') + ' ' + getProductName(product)">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                </button>
-              </div>
-            </div>
-          </article>
+          <app-product-card [product]="product" [lang]="currentLanguage()" [inWishlist]="!!product.isInWishlist"
+                            (add)="addToCart(product)" (wishlist)="toggleWishlist(product)" />
         }
       </div>
 

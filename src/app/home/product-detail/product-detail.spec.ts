@@ -1,28 +1,54 @@
-import { PLATFORM_ID, provideZonelessChangeDetection } from '@angular/core';
+import { PLATFORM_ID, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { ServiceAuth } from '../../auth/service-auth';
 import { CartService } from '../../core/service/cart-service';
 import { WishlistService } from '../../core/service/wishlist-service';
 import { ShippingService } from '../../core/service/shipping.service';
+import { CartItem, OrderItemCreateDto } from '../../Models/order';
 import { ProductService } from '../product/product-service';
-import { ProductDto } from '../product/product.models';
+import { ProductDto, ProductSummaryDto } from '../product/product.models';
 import { ProductDetail } from './product-detail';
 
-describe('Product detail rendering and choices', () => {
-  const product = {
+/** A small in-memory cart with the same matching rules as CartService (product id plus chosen options). */
+class FakeCart {
+  readonly items = signal<CartItem[]>([]);
+  private nextId = 1;
+  getCartItemsSignal() { return this.items.asReadonly(); }
+  getItemByProductId(id: number) { return this.items().find(x => x.productId === id); }
+  isProductInCart(id: number) { return !!this.getItemByProductId(id); }
+  addItem(item: OrderItemCreateDto) {
+    const key = JSON.stringify(item.selectedVariants ?? {});
+    const same = this.items().find(x => x.productId === item.productId && JSON.stringify(x.selectedVariants ?? {}) === key);
+    if (same) this.items.update(list => list.map(x => x === same ? { ...x, quantity: x.quantity + item.quantity } : x));
+    else this.items.update(list => [...list, { ...item, id: `line-${this.nextId++}`, addedAt: new Date() }]);
+  }
+  updateQuantity(id: string, quantity: number) {
+    if (quantity <= 0) { this.removeItem(id); return; }
+    this.items.update(list => list.map(x => x.id === id ? { ...x, quantity } : x));
+  }
+  removeItem(id: string) { this.items.update(list => list.filter(x => x.id !== id)); }
+}
+
+describe('Product detail page', () => {
+  const base = {
     id: 1, title: 'Bottle', titleAr: 'بطل بلاستك',
     description: 'Bottle description', descriptionAr: 'وصف المنتج',
-    categoryName: 'Bottles', categoryNameAr: 'بطل', subCategoryId: 0,
+    categoryName: 'Bottles', categoryNameAr: 'بطل', subCategoryId: 4,
+    subCategoryName: 'Bottles', subCategoryNameAr: 'بطل صغيرة',
     images: [], productDetails: [], ratings: [], averageRating: 0, totalReviews: 0,
-    newPrice: 1.25, oldPrice: 1.5, isInStock: true, totalInStock: 36,
-    variants: [{ id: 2, name: 'Package', nameAr: 'سعر الكرتون', values: [
-      { id: 3, value: '20', valueAr: '20', price: 13 }
-    ] }]
+    newPrice: 1.25, oldPrice: 1.5, isInStock: true, totalInStock: 36, variants: []
   } as unknown as ProductDto;
 
+  let product: ProductDto;
+  let cart: FakeCart;
+  let related: ProductSummaryDto[];
+
   beforeEach(() => {
+    product = { ...base };
+    cart = new FakeCart();
+    related = [];
     TestBed.configureTestingModule({
       imports: [ProductDetail],
       providers: [
@@ -30,98 +56,199 @@ describe('Product detail rendering and choices', () => {
         { provide: PLATFORM_ID, useValue: 'server' },
         { provide: ActivatedRoute, useValue: { params: of({ id: 1 }) } },
         { provide: ProductService, useValue: {
-          getProductById: jasmine.createSpy('getProductById').and.returnValue(of(product)),
-          getRandomProductsBySubCategory: () => of([]),
+          getProductById: jasmine.createSpy('getProductById').and.callFake(() => of(product)),
+          getRandomProductsBySubCategory: jasmine.createSpy('related').and.callFake(() => of(related)),
+          getUserRating: () => of(null),
         } },
         { provide: ShippingService, useValue: { offerText: () => null } },
-        { provide: CartService, useValue: { getItemByProductId: () => undefined, isProductInCart: () => false } },
-        { provide: WishlistService, useValue: { isProductInWishlist: () => false } },
+        { provide: CartService, useValue: cart },
+        { provide: WishlistService, useValue: { isProductInWishlist: () => false, toggleItem: () => true } },
         { provide: ServiceAuth, useValue: { isAuthenticated: false } }
       ]
     });
   });
 
-  it('renders on the server without browser storage and shows empty ratings honestly', async () => {
-    const storage = spyOnProperty(window, 'localStorage', 'get').and.throwError('No browser storage');
+  async function render() {
     const fixture = TestBed.createComponent(ProductDetail);
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  async function click(fixture: { detectChanges(): void; whenStable(): Promise<unknown> }, target: Element | null) {
+    expect(target).withContext('element to click').not.toBeNull();
+    (target as HTMLElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('renders on the server without browser storage, with no empty rating and no tabs', async () => {
+    const storage = spyOnProperty(window, 'localStorage', 'get').and.throwError('No browser storage');
+    const { fixture, el } = await render();
 
     expect(() => fixture.checkNoChanges()).not.toThrow();
     expect(storage).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('h1').textContent).toContain('بطل بلاستك');
-    expect(fixture.nativeElement.querySelectorAll('.detail-stars .is-filled').length).toBe(0);
-    expect(fixture.nativeElement.querySelector('.gallery-placeholder')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('.specification-description').textContent).toContain('وصف المنتج');
+    expect(el.querySelector('h1')!.textContent).toContain('بطل بلاستك');
+    expect(el.querySelector('.pd-placeholder')).not.toBeNull();
+    expect(el.querySelector('.pd-about')!.textContent).toContain('وصف المنتج');
+    expect(el.querySelector('.pd-rating')).toBeNull();
+    expect(el.querySelector('.pd-reviews')).toBeNull();
+    expect(el.querySelectorAll('[role="tab"]').length).toBe(0);
     fixture.destroy();
   });
 
-  it('updates the selected package price and hides an invalid base-price discount', async () => {
-    const fixture = TestBed.createComponent(ProductDetail);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.nativeElement.querySelector('.variant-options button').click();
-    fixture.detectChanges();
+  it('shows the rating and the reviews only when the product has reviews', async () => {
+    product = { ...base, averageRating: 4, totalReviews: 1, ratings: [
+      { id: 9, content: 'ممتاز', ratingNumber: 4, ratingName: 'سارة', createdAt: '2026-12-01' }
+    ] } as unknown as ProductDto;
+    const { fixture, el } = await render();
 
-    expect(fixture.nativeElement.querySelector('.current-price').textContent).toContain('13.000');
-    expect(fixture.nativeElement.querySelector('.variant-options button').getAttribute('aria-pressed')).toBe('true');
-    expect(fixture.nativeElement.querySelector('.old-price')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.detail-discount')).toBeNull();
+    expect(el.querySelector('.pd-rating')!.textContent).toContain('4');
+    expect(el.querySelector('.pd-reviews')!.textContent).toContain('ممتاز');
     fixture.destroy();
   });
 
-  it('keeps exactly one information tab open when switching tabs', async () => {
-    const fixture = TestBed.createComponent(ProductDetail);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    const tabs = fixture.nativeElement.querySelectorAll('[role="tab"]');
-    tabs[1].click();
-    fixture.detectChanges();
-    tabs[2].click();
-    fixture.detectChanges();
+  it('hides single-value option groups and keeps the server price when a real option is chosen', async () => {
+    product = { ...base, variants: [
+      { id: 2, name: 'Package', nameAr: 'سعر الكرتون', values: [{ id: 3, value: '.', valueAr: '.', price: 13 }] },
+      { id: 5, name: 'Color', nameAr: 'اللون', values: [
+        { id: 6, value: 'Red', valueAr: 'احمر', price: 9 },
+        { id: 7, value: 'Black', valueAr: 'اسود', price: 9 }
+      ] }
+    ] } as unknown as ProductDto;
+    const { fixture, el } = await render();
 
-    expect(fixture.nativeElement.querySelectorAll('[role="tab"][aria-selected="true"]').length).toBe(1);
-    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
-    expect(fixture.componentInstance.showReviews).toBeFalse();
-    expect(fixture.componentInstance.showSpecifications).toBeFalse();
-    expect(fixture.componentInstance.showShippingInfo).toBeTrue();
+    const groups = el.querySelectorAll('.pd-option');
+    expect(groups.length).toBe(1);
+    expect(groups[0].textContent).toContain('اللون');
+    expect(el.textContent).not.toContain('سعر الكرتون');
+    expect(groups[0].textContent).not.toContain('9.000');
+
+    await click(fixture, groups[0].querySelectorAll('button')[1]);
+    expect(groups[0].querySelectorAll('button')[1].getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('.pd-price b')!.textContent).toContain('1.250');
+
+    await click(fixture, el.querySelector('.pd-buy .pd-add'));
+    expect(cart.items()[0].price).toBe(1.25);
+    expect(cart.items()[0].selectedVariants).toEqual({ 5: 7 });
+    fixture.destroy();
+  });
+
+  it('adds one item with the Arabic name and the logo when the product has no image, then shows a counter', async () => {
+    const { fixture, el } = await render();
+    await click(fixture, el.querySelector('.pd-buy .pd-add'));
+
+    expect(cart.items().length).toBe(1);
+    expect(cart.items()[0].quantity).toBe(1);
+    expect(cart.items()[0].name).toBe('بطل بلاستك');
+    expect(cart.items()[0].image).toBe('/logo-mark.png');
+    expect(el.querySelector('.pd-buy .pd-add')).toBeNull();
+    expect(el.querySelector('.pd-buy .pd-qty')!.textContent).toContain('1');
+    fixture.destroy();
+  });
+
+  it('follows the real cart quantity and never adds the quantity twice', async () => {
+    cart.addItem({ productId: 1, name: 'x', image: '', price: 1.25, quantity: 2 });
+    const { fixture, el } = await render();
+
+    expect(el.querySelector('.pd-buy .pd-add')).toBeNull();
+    expect(el.querySelector('.pd-buy .pd-qty')!.textContent).toContain('2');
+    await click(fixture, el.querySelector('.pd-buy .pd-inc'));
+
+    expect(cart.items().length).toBe(1);
+    expect(cart.items()[0].quantity).toBe(3);
+    expect(el.querySelector('.pd-buy .pd-qty')!.textContent).toContain('3');
+    fixture.destroy();
+  });
+
+  it('removes the product when the counter goes below one, and stops at the stock', async () => {
+    product = { ...base, totalInStock: 2 };
+    const { fixture, el } = await render();
+    await click(fixture, el.querySelector('.pd-buy .pd-add'));
+    await click(fixture, el.querySelector('.pd-buy .pd-inc'));
+    expect(cart.items()[0].quantity).toBe(2);
+    expect((el.querySelector('.pd-buy .pd-inc') as HTMLButtonElement).disabled).toBeTrue();
+
+    await click(fixture, el.querySelector('.pd-buy .pd-dec'));
+    await click(fixture, el.querySelector('.pd-buy .pd-dec'));
+    expect(cart.items().length).toBe(0);
+    expect(el.querySelector('.pd-buy .pd-add')).not.toBeNull();
+    fixture.destroy();
+  });
+
+  it('buy now adds the product once and opens the cart', async () => {
+    const { fixture, el } = await render();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+
+    await click(fixture, el.querySelector('.pd-buynow'));
+    await click(fixture, el.querySelector('.pd-buynow'));
+
+    expect(cart.items().length).toBe(1);
+    expect(cart.items()[0].quantity).toBe(1);
+    expect(navigate).toHaveBeenCalledWith(['/cart']);
+    fixture.destroy();
+  });
+
+  it('shows plain availability, a low-stock warning, and disables buying when sold out', async () => {
+    let view = await render();
+    expect(view.el.querySelector('.pd-stock')!.textContent).toContain('متوفر');
+    expect(view.el.querySelector('.pd-stock')!.textContent).not.toContain('36');
+    view.fixture.destroy();
+
+    product = { ...base, totalInStock: 3 };
+    view = await render();
+    expect(view.el.querySelector('.pd-stock')!.textContent).toContain('بقي 3 فقط');
+    view.fixture.destroy();
+
+    product = { ...base, isInStock: false, totalInStock: 0 };
+    view = await render();
+    expect(view.el.querySelector('.pd-stock')!.textContent).toContain('نفدت الكمية');
+    expect((view.el.querySelector('.pd-buy .pd-add') as HTMLButtonElement).disabled).toBeTrue();
+    expect((view.el.querySelector('.pd-buynow') as HTMLButtonElement).disabled).toBeTrue();
+    view.fixture.destroy();
+  });
+
+  it('loads eight products from the same section and shows them as product cards without the current one', async () => {
+    related = [1, 11, 12].map(id => ({ ...base, id, mainImage: '', isActive: true }) as unknown as ProductSummaryDto);
+    const { fixture, el } = await render();
+
+    expect(TestBed.inject(ProductService).getRandomProductsBySubCategory).toHaveBeenCalledWith(4, 9);
+    expect(el.querySelectorAll('.pd-related .pcard').length).toBe(2);
     fixture.destroy();
   });
 
   for (const status of [0, 404, 503]) {
     it(`removes previous details, pricing, and related cards after failure ${status}`, async () => {
-      const fixture = TestBed.createComponent(ProductDetail);
-      fixture.detectChanges();
-      await fixture.whenStable();
+      related = [11].map(id => ({ ...base, id, mainImage: '', isActive: true }) as unknown as ProductSummaryDto);
+      const { fixture, el } = await render();
       expect(fixture.componentInstance.product()?.id).toBe(1);
       const service = TestBed.inject(ProductService);
       (service.getProductById as jasmine.Spy).and.returnValue(throwError(() => ({ status })));
       fixture.componentInstance.loadProduct(2);
       await fixture.whenStable();
+      fixture.detectChanges();
       expect(fixture.componentInstance.product()).toBeNull();
-      expect(fixture.componentInstance.currentPrice()).toBe(0);
-      expect(fixture.componentInstance.relatedProducts).toEqual([]);
-      expect(fixture.nativeElement.querySelector('.current-price')).toBeNull();
-      expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+      expect(fixture.componentInstance.relatedProducts()).toEqual([]);
+      expect(el.querySelector('.pd-price')).toBeNull();
+      expect(el.querySelector('[role="alert"]')).not.toBeNull();
       fixture.destroy();
     });
   }
 
   it('prevents an older detail request from overwriting the latest product', async () => {
-    const fixture = TestBed.createComponent(ProductDetail);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    const { fixture } = await render();
     const service = TestBed.inject(ProductService);
     const old = new Subject<ProductDto>();
     (service.getProductById as jasmine.Spy).and.returnValue(old);
     fixture.componentInstance.loadProduct(2);
-    (service.getProductById as jasmine.Spy).and.returnValue(of({ ...product, id: 3, newPrice: 7 }));
+    (service.getProductById as jasmine.Spy).and.returnValue(of({ ...base, id: 3, newPrice: 7 }));
     fixture.componentInstance.loadProduct(3);
-    old.next({ ...product, id: 2 });
+    old.next({ ...base, id: 2 });
     await fixture.whenStable();
     expect(old.observed).toBeFalse();
     expect(fixture.componentInstance.product()?.id).toBe(3);
-    expect(fixture.componentInstance.currentPrice()).toBe(7);
     fixture.destroy();
   });
 });

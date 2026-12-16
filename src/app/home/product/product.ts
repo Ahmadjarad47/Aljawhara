@@ -12,6 +12,7 @@ import { CartService } from '../../core/service/cart-service';
 import { WishlistService } from '../../core/service/wishlist-service';
 import { ToastService } from '../../services/toast.service';
 import { ToastComponent } from '../../core/components/toast/toast.component';
+import { ProductCard } from '../../core/components/product-card/product-card';
 
 export interface PriceRange {
   min: number | null;
@@ -57,7 +58,7 @@ export const PRICE_PRESETS: ReadonlyArray<PriceRange> = [
 
 @Component({
   selector: 'app-product',
-  imports: [CommonModule, ToastComponent, RouterLink],
+  imports: [CommonModule, ToastComponent, RouterLink, ProductCard],
   templateUrl: './product.html',
   styleUrl: './product.css'
 })

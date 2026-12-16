@@ -1,432 +1,217 @@
-<div class="product-detail-theme" [attr.dir]="currentLanguage() === 'ar' ? 'rtl' : 'ltr'">
-  <div class="detail-container">
-    <nav class="detail-breadcrumb" [attr.aria-label]="t('breadcrumb')">
+<div class="pd" [attr.dir]="currentLanguage() === 'ar' ? 'rtl' : 'ltr'">
+  <div class="pd-wrap">
+    <nav class="pd-crumbs" [attr.aria-label]="t('breadcrumb')">
       <a routerLink="/">{{ t('home') }}</a><span aria-hidden="true">/</span>
-      @if (product()?.subCategoryId) {
-        <a routerLink="/product" [queryParams]="{ subCategoryId: product()!.subCategoryId }">{{ getSubCategoryName(product()) || getCategoryName(product()) }}</a><span aria-hidden="true">/</span>
-      } @else {
-        <a routerLink="/product">{{ getCategoryName(product()) }}</a><span aria-hidden="true">/</span>
+      @if (product(); as p) {
+        <a routerLink="/product" [queryParams]="p.subCategoryId ? { subCategoryId: p.subCategoryId } : {}">{{ sectionName() }}</a><span aria-hidden="true">/</span>
       }
-      <span class="breadcrumb-current" aria-current="page">{{ getProductName(product()) }}</span>
+      <span aria-current="page">{{ name() }}</span>
     </nav>
-    @if (isLoading()) {
-      <div class="detail-loading" role="status"><span class="loading loading-spinner loading-lg"></span><p>{{ t('loadingProduct') }}</p></div>
-    }
-    @if (errorMessage()) { <div class="detail-error" role="alert">{{ errorMessage() }}</div> }
-    @if (product() && !isLoading()) {
-      <div class="detail-grid">
-        <div class="detail-gallery">
-          <div class="gallery-main">
-            @if ((product()!.images || []).length > 0) {
-              <img class="gallery-image" [src]="product()!.images[selectedImageIndex]" [alt]="getProductName(product())" fetchpriority="high" />
-            } @else {
-              <div class="gallery-placeholder"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 3h18v18H3zM3 16l6-6 8 11m-4-6 3-3 5 5"/><circle cx="16" cy="7" r="1.5"/></svg><span>{{ t('noImage') }}</span></div>
-            }
-            @if (product()!.oldPrice > getFinalPrice() && getFinalPrice() > 0) {
-              <span class="detail-discount">{{ t('discountLabel') }} {{ ((product()!.oldPrice - getFinalPrice()) / product()!.oldPrice * 100) | number:'1.0-0' }}%</span>
-            }
-            @if ((product()!.images || []).length > 1) {
-              <button type="button" class="gallery-arrow gallery-prev" (click)="previousImage()" [attr.aria-label]="t('previousImage')"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
-              <button type="button" class="gallery-arrow gallery-next" (click)="nextImage()" [attr.aria-label]="t('nextImage')"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
-              <span class="gallery-counter"><bdi>{{ selectedImageIndex + 1 }} / {{ product()!.images.length }}</bdi></span>
-            }
-          </div>
-          @if ((product()!.images || []).length > 1) {
-            <div class="gallery-thumbnails" role="group" [attr.aria-label]="t('productImages')">
-              @for (image of product()!.images; track $index; let i = $index) {
-                <button type="button" (click)="selectImage(i)" [class.is-selected]="selectedImageIndex === i" [attr.aria-pressed]="selectedImageIndex === i" [attr.aria-label]="t('productImage') + ' ' + (i + 1)">
-                  <img [src]="image" [alt]="getProductName(product()) + ' ' + (i + 1)" loading="lazy" />
-                </button>
-              }
-            </div>
-          }
-          <div class="gallery-caption"><span></span>{{ t('galleryCaption') }}<span></span></div>
-        </div>
 
-        <div class="detail-info">
-          <div class="detail-title-block">
-            <a class="detail-category" routerLink="/product">{{ getCategoryName(product()) }}</a>
-            <h1>{{ getProductName(product()) }}</h1>
-            <div class="detail-meta">
-              <div class="detail-rating" [attr.aria-label]="t('rating') + ': ' + (product()!.averageRating || 0)">
-                <div class="detail-stars" aria-hidden="true">
-                  @for (star of getStarsArray(floor(product()!.averageRating || 0)); track $index) {
-                    <svg viewBox="0 0 20 20" [class.is-filled]="star === 1"><path d="m10 1.5 2.6 5.25 5.8.85-4.2 4.1.99 5.8L10 14.76l-5.19 2.73.99-5.8-4.2-4.1 5.8-.84L10 1.5Z"/></svg>
+    @if (isLoading()) {
+      <div class="pd-loading" role="status" [attr.aria-label]="t('loadingProduct')"><div></div><div><span></span><span></span><span></span></div></div>
+    }
+    @if (errorMessage()) {
+      <div class="pd-error" role="alert">{{ errorMessage() }}</div>
+    }
+
+    @if (product(); as p) {
+      @if (!isLoading()) {
+        <div class="pd-grid">
+          <section class="pd-gallery" [attr.aria-label]="t('productImages')">
+            @if (images().length) {
+              @if (images().length > 1) {
+                <div class="pd-thumbs">
+                  @for (image of images(); track $index; let i = $index) {
+                    <button type="button" (click)="showImage(i)" [class.is-on]="selectedImage() === i" [attr.aria-pressed]="selectedImage() === i"
+                            [attr.aria-label]="t('productImage') + ' ' + (i + 1)">
+                      <img [src]="image" alt="" loading="lazy" decoding="async" width="72" height="72">
+                    </button>
                   }
                 </div>
-                <bdi>{{ product()!.averageRating || 0 }}</bdi>
-                <button type="button" (click)="toggleReviews()">({{ product()!.totalReviews || 0 }} {{ t('reviewsCount') }})</button>
-              </div>
-              <span class="detail-stock" [class.is-unavailable]="!product()!.isInStock"><span class="stock-dot"></span>{{ product()!.isInStock ? t('inStock') : t('outOfStock') }} @if (product()!.isInStock) { <small>({{ product()!.totalInStock }})</small> }</span>
-            </div>
-          </div>
-
-          <div class="detail-price-panel">
-            <div><span class="price-caption">{{ t('productPrice') }}</span><div class="detail-prices">
-              <bdi class="current-price">{{ getFinalPrice() | number:'1.3-3' }} <small>{{ t('currency') }}</small></bdi>
-              @if (product()!.oldPrice > getFinalPrice()) { <bdi class="old-price">{{ product()!.oldPrice | number:'1.3-3' }} <small>{{ t('currency') }}</small></bdi> }
-            </div></div>
-            @if (product()!.oldPrice > getFinalPrice()) { <span class="detail-savings">{{ t('youSave') }} <bdi>{{ product()!.oldPrice - getFinalPrice() | number:'1.3-3' }} {{ t('currency') }}</bdi></span> }
-          </div>
-
-          <div class="detail-description">
-            <p [class.is-expanded]="showFullDescription">{{ getProductDescription(product()) }}</p>
-            @if (getProductDescription(product()).length > 170) { <button type="button" (click)="toggleDescription()" [attr.aria-expanded]="showFullDescription">{{ showFullDescription ? t('showLess') : t('readMore') }}</button> }
-          </div>
-
-          @if (isProductInCart()) {
-            <div class="detail-cart-status">
-              <div class="cart-status-label"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 4h2l3 12h10l3-9H6M9 20h.01M18 20h.01"/></svg><span>{{ t('inCart') }} <strong>{{ getCartQuantity() }}</strong></span></div>
-              <div class="cart-status-controls">
-                <button type="button" (click)="decrementCartQuantity()" [disabled]="getCartQuantity() <= 1" [attr.aria-label]="t('decreaseQuantity')">−</button>
-                <button type="button" (click)="incrementCartQuantity()" [disabled]="getCartQuantity() >= product()!.totalInStock" [attr.aria-label]="t('increaseQuantity')">+</button>
-                <button type="button" class="cart-remove" (click)="removeFromCart()" [attr.aria-label]="t('removeFromCart')"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg></button>
-              </div>
-            </div>
-          }
-
-          @if (product()!.variants?.length) {
-            <div class="detail-variants">
-              @for (variant of product()!.variants || []; track variant.id ?? $index) {
-                <div class="variant-group"><h2>{{ getVariantName(variant) }}</h2>
-                  <div class="variant-options">
-                    @for (value of variant.values; track value.id ?? $index) {
-                      <button type="button" (click)="selectVariantValue(variant.id!, value.id!, value.price)" [class.is-selected]="isVariantValueSelected(variant.id!, value.id!)" [attr.aria-pressed]="isVariantValueSelected(variant.id!, value.id!)">
-                        <span class="variant-check" aria-hidden="true"></span><span>{{ getVariantValue(value) }}</span>
-                        @if (value.price !== product()!.newPrice) { <bdi>{{ value.price | number:'1.3-3' }} <small>{{ t('currency') }}</small></bdi> }
-                      </button>
-                    }
-                  </div>
-                </div>
               }
-            </div>
-          }
-
-          <div class="detail-purchase">
-            <div class="detail-quantity-row">
-              <h2>{{ t('quantity') }}<small>{{ t('chooseQuantity') }}</small></h2>
-              <div class="detail-quantity" role="group" [attr.aria-label]="t('quantity')">
-                <button type="button" (click)="decreaseQuantity()" [disabled]="quantity <= 1" [attr.aria-label]="t('decreaseQuantity')">−</button>
-                <span aria-live="polite">{{ quantity }}</span>
-                <button type="button" (click)="increaseQuantity()" [disabled]="quantity >= product()!.totalInStock" [attr.aria-label]="t('increaseQuantity')">+</button>
-              </div>
-            </div>
-            <div class="purchase-actions">
-              <button type="button" class="detail-add" (click)="addToCart()" [disabled]="!product()!.isInStock" [attr.aria-label]="t('addToCart') + ' ' + getProductName(product())"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 4h2l3 12h10l3-9H6M9 20h.01M18 20h.01"/></svg>{{ t('addToCart') }}</button>
-              <button type="button" class="detail-buy" (click)="buyNow()" [disabled]="!product()!.isInStock">{{ t('buyNow') }}<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
-              <button type="button" class="detail-wishlist" (click)="addToWishlist()" [class.is-saved]="isInWishlist()" [attr.aria-pressed]="isInWishlist()" [attr.aria-label]="isInWishlist() ? t('removeFromWishlist') : t('addToWishlist')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.3 6.3a4.5 4.5 0 0 0 0 6.4L12 20.4l7.7-7.7a4.5 4.5 0 0 0-6.4-6.4L12 7.6l-1.3-1.3a4.5 4.5 0 0 0-6.4 0Z"/></svg></button>
-            </div>
-          </div>
-
-          @if ((product()!.productDetails || []).length > 0) {
-            <div class="detail-features"><h2>{{ t('keyFeatures') }}</h2><ul>
-              @for (detail of product()!.productDetails; track detail.id) { <li><span aria-hidden="true">✓</span><p>{{ getProductDetailLabel(detail) }}<strong>{{ getProductDetailValue(detail) }}</strong></p></li> }
-            </ul></div>
-          }
-        </div>
-      </div>
-    <!-- Product Details Tabs -->
-    <div class="detail-tabs">
-      <div class="border-b border-gray-200">
-        <nav class="detail-tab-list" role="tablist" [attr.aria-label]="t('productInformation')">
-          <button type="button" role="tab" [attr.aria-selected]="showSpecifications" (click)="toggleSpecifications()"
-                  class="py-4 px-1 border-b-2 font-medium text-sm transition-colors duration-200"
-                  [class.border-primary]="showSpecifications"
-                  [class.text-primary]="showSpecifications"
-                  [class.border-transparent]="!showSpecifications"
-                  [class.text-gray-500]="!showSpecifications">
-            {{t('specifications')}}
-          </button>
-          <button type="button" role="tab" [attr.aria-selected]="showReviews" (click)="toggleReviews()"
-                  class="py-4 px-1 border-b-2 font-medium text-sm transition-colors duration-200"
-                  [class.border-primary]="showReviews"
-                  [class.text-primary]="showReviews"
-                  [class.border-transparent]="!showReviews"
-                  [class.text-gray-500]="!showReviews">
-            {{t('reviews')}} ({{product()?.totalReviews || 0}})
-          </button>
-          <button type="button" role="tab" [attr.aria-selected]="showShippingInfo" (click)="toggleShippingInfo()"
-                  class="py-4 px-1 border-b-2 font-medium text-sm transition-colors duration-200"
-                  [class.border-primary]="showShippingInfo"
-                  [class.text-primary]="showShippingInfo"
-                  [class.border-transparent]="!showShippingInfo"
-                  [class.text-gray-500]="!showShippingInfo">
-            {{t('shippingInfo')}}
-          </button>
-          <button type="button" role="tab" [attr.aria-selected]="showReturnPolicy" (click)="toggleReturnPolicy()"
-                  class="py-4 px-1 border-b-2 font-medium text-sm transition-colors duration-200"
-                  [class.border-primary]="showReturnPolicy"
-                  [class.text-primary]="showReturnPolicy"
-                  [class.border-transparent]="!showReturnPolicy"
-                  [class.text-gray-500]="!showReturnPolicy">
-            {{t('returnPolicy')}}
-          </button>
-        </nav>
-      </div>
-
-      <!-- Specifications Tab -->
-      @if (showSpecifications) {
-      <div class="py-8">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          @for (detail of product()?.productDetails || []; track detail.id) {
-          <div class="flex justify-between py-3 border-b border-gray-100">
-            <span class="font-medium ">{{getProductDetailLabel(detail)}}</span>
-            <span class="text-gray-600">{{getProductDetailValue(detail)}}</span>
-          </div>
-          } @empty {
-            <p class="specification-description">{{ getProductDescription(product()) }}</p>
-          }
-        </div>
-      </div>
-      }
-
-      <!-- Reviews Tab -->
-      @if (showReviews) {
-      <div class="py-8">
-        <!-- Review Summary -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
-          <div class="text-center">
-            <div class="text-4xl font-bold  mb-2">{{getAverageRating().toFixed(1)}}</div>
-            <div class="flex items-center justify-center space-x-1 mb-2">
-              @for (star of getStarsArray(floor(getAverageRating())); track $index) {
-              <svg class="w-6 h-6 rating-star fill-current" [class.is-filled]="star === 1" viewBox="0 0 20 20">
-                <path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z"/>
-              </svg>
-              }
-            </div>
-            <p class="text-gray-600">{{t('basedOn')}} {{product()?.totalReviews || 0}} {{t('reviewsText')}}</p>
-          </div>
-
-          <div class="space-y-2">
-            @for (rating of [5,4,3,2,1]; track rating) {
-            <div class="flex items-center space-x-3">
-              <span class="text-sm font-medium w-8">{{rating}}</span>
-              <div class="flex-1 bg-gray-200 rounded-full h-2">
-                <div class="bg-yellow-400 h-2 rounded-full"
-                     [style.width.%]="getRatingPercentage(rating)"></div>
-              </div>
-              <span class="text-sm text-gray-600 w-8">{{getRatingCount(rating)}}</span>
-            </div>
-            }
-          </div>
-        </div>
-
-        <!-- Write Review Form / Login Prompt / Existing Rating -->
-        <div class="bg-base-200 rounded-xl p-6 mb-8">
-          @if (!authService.isAuthenticated) {
-            <!-- Not Logged In -->
-            <div class="text-center py-4">
-              <svg class="w-16 h-16 text-base-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
-              </svg>
-              <h3 class="text-lg font-semibold text-base-content mb-2">{{t('loginRequired')}}</h3>
-              <p class="text-base-content/70 mb-4">{{t('pleaseLogin')}}</p>
-              <button (click)="navigateToLogin()"
-                      class="bg-primary text-primary-content px-6 py-2 rounded-lg hover:bg-primary-focus transition-colors duration-200">
-                {{t('login')}}
-              </button>
-            </div>
-          } @else if (isCheckingRating()) {
-            <!-- Checking Rating -->
-            <div class="text-center py-4">
-              <span class="loading loading-spinner loading-lg text-primary"></span>
-              <p class="text-base-content/70 mt-2">{{t('checkingRating')}}</p>
-            </div>
-          } @else if (userRating()) {
-            <!-- User Already Rated -->
-            <div>
-              <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-semibold text-base-content">{{t('yourReview')}}</h3>
-                <span class="badge badge-primary">{{t('submitted')}}</span>
-              </div>
-              <div class="space-y-4">
-                <div>
-                  <label class="block text-sm font-medium text-base-content mb-2">{{t('rating')}}</label>
-                  <div class="flex items-center space-x-1">
-                    @for (star of [1,2,3,4,5]; track star) {
-                    <div class="w-8 h-8"
-                         [class.text-warning]="star <= (userRating()?.ratingNumber || 0)"
-                         [class.text-base-300]="star > (userRating()?.ratingNumber || 0)">
-                      <svg class="w-full h-full fill-current" viewBox="0 0 20 20">
-                        <path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z"/>
-                      </svg>
-                    </div>
-                    }
+              <div class="pd-stage">
+                <div class="pd-track" #track (scroll)="onTrackScroll(track)">
+                  @for (image of images(); track $index; let i = $index) {
+                    <img [src]="image" [alt]="name() + (images().length > 1 ? ' ' + (i + 1) : '')" width="600" height="600"
+                         [attr.loading]="i === 0 ? 'eager' : 'lazy'" [attr.fetchpriority]="i === 0 ? 'high' : null" decoding="async">
+                  }
+                </div>
+                @if (discountPercent()) {
+                  <span class="pd-badge"><bdi dir="ltr">-{{ discountPercent() }}%</bdi></span>
+                }
+                @if (images().length > 1) {
+                  <button type="button" class="pd-arrow pd-arrow--prev" (click)="showImage(selectedImage() - 1)" [attr.aria-label]="t('previousImage')">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                  </button>
+                  <button type="button" class="pd-arrow pd-arrow--next" (click)="showImage(selectedImage() + 1)" [attr.aria-label]="t('nextImage')">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+                  </button>
+                  <span class="pd-count" aria-hidden="true"><bdi dir="ltr">{{ selectedImage() + 1 }} / {{ images().length }}</bdi></span>
+                  <div class="pd-dots" aria-hidden="true">
+                    @for (image of images(); track $index; let i = $index) { <i [class.is-on]="selectedImage() === i"></i> }
                   </div>
-                </div>
-                <div>
-                  <label class="block text-sm font-medium text-base-content mb-2">{{t('yourReview')}}</label>
-                  <div class="w-full px-3 py-2 border border-base-300 rounded-lg bg-base-100 text-base-content">
-                    {{userRating()?.content || 'No content'}}
-                  </div>
-                </div>
-                <div class="text-sm text-base-content/70">
-                  {{t('submittedOn')}} {{userRating()?.createdAt | date:'short'}}
-                </div>
-              </div>
-            </div>
-          } @else {
-            <p class="text-base-content/70 mb-3">{{t('rateFromDeliveredOrder')}}</p>
-            <a class="link link-primary" routerLink="/user/orders">{{t('myOrders')}}</a>
-          }
-        </div>
-
-        <!-- Reviews List -->
-        <div class="space-y-6">
-          @for (review of product()?.ratings || []; track review.id) {
-          <div class="border border-gray-200 rounded-xl p-6">
-            <div class="flex items-start space-x-4">
-              <div class="w-10 h-10 bg-primary text-white rounded-full flex items-center justify-center font-semibold">
-                {{review.id}}
-              </div>
-              <div class="flex-1">
-                <div class="flex items-center space-x-2 mb-2">
-                  <h4 class="font-semibold ">{{review.ratingName}}</h4>
-
-                </div>
-
-                <div class="flex items-center space-x-2 mb-2">
-                  <div class="flex items-center space-x-1">
-                    @for (star of getStarsArray(floor(review.ratingNumber)); track $index) {
-                    <svg class="w-4 h-4 rating-star fill-current" [class.is-filled]="star === 1" viewBox="0 0 20 20">
-                      <path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z"/>
-                    </svg>
-                    }
-                  </div>
-                  <span class="text-sm text-gray-500">{{review.createdAt | date:'short'}}</span>
-                </div>
-
-                <p class=" mb-4">{{review.content}}</p>
-              </div>
-            </div>
-          </div>
-          }
-        </div>
-      </div>
-      }
-      <!-- Shipping Info Tab -->
-      @if (showShippingInfo) {
-      <div class="py-8">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div class="text-center p-6 bg-gray-50 rounded-xl">
-            <svg class="w-12 h-12 text-primary mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
-            </svg>
-            <h3 class="font-semibold  mb-2">{{ currentLanguage() === 'ar' ? 'التوصيل' : 'Delivery' }}</h3>
-            <p class="text-sm text-gray-600">{{ shipping.offerText(currentLanguage()) ?? (currentLanguage() === 'ar' ? 'تظهر رسوم التوصيل عند إتمام الطلب.' : 'Delivery fees are shown at checkout.') }}</p>
-          </div>
-
-          <div class="text-center p-6 bg-gray-50 rounded-xl">
-            <svg class="w-12 h-12 text-primary mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            <h3 class="font-semibold  mb-2">{{t('fastDelivery')}}</h3>
-            <p class="text-sm text-gray-600">{{t('deliveryAllKuwait')}}</p>
-          </div>
-
-          <div class="text-center p-6 bg-gray-50 rounded-xl">
-            <svg class="w-12 h-12 text-primary mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-            </svg>
-            <h3 class="font-semibold  mb-2">{{t('easyReturns')}}</h3>
-            <p class="text-sm text-gray-600">{{t('dayReturnPolicy')}}</p>
-          </div>
-        </div>
-      </div>
-      }
-
-      <!-- Return Policy Tab -->
-      @if (showReturnPolicy) {
-      <div class="py-8">
-        <div class="prose max-w-none space-y-8">
-          <!-- Return and Exchange Policy -->
-          <div>
-            <h3 class="text-lg font-semibold  mb-4">{{t('returnExchangePolicyTitle')}}</h3>
-            <div class="space-y-4 ">
-              <p>{{t('returnIntro')}}</p>
-              <p>{{t('returnWindow')}}</p>
-
-              <h4 class="font-semibold ">{{t('returnConditions')}}</h4>
-              <ul class="list-disc list-inside space-y-2">
-                <li>{{t('returnCondition1')}}</li>
-                <li>{{t('returnCondition2')}}</li>
-              </ul>
-
-              <p><strong>{{t('returnStoreResponsibility')}}</strong></p>
-              <p><strong>{{t('returnCustomerResponsibility')}}</strong></p>
-              <p>{{t('returnRefundProcess')}}</p>
-            </div>
-          </div>
-
-          <!-- Delivery Policy -->
-          <div>
-            <h3 class="text-lg font-semibold  mb-4">{{t('deliveryPolicyTitle')}}</h3>
-            <ul class="list-disc list-inside space-y-2">
-              <li>{{t('deliveryAllRegions')}}</li>
-              <li>{{t('deliveryTimeSpecified')}}</li>
-              <li>{{t('deliveryAbsentReschedule')}}</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-      }
-    </div>
-
-    <!-- Related Products -->
-    @if (relatedProducts.length > 0) {
-    <div class="detail-related">
-      <h2 class="text-2xl font-bold  mb-8">{{t('relatedProducts')}}</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        @for (relatedProduct of relatedProducts; track relatedProduct.id) {
-        <a [routerLink]="['/product', relatedProduct.id]" class="related-product-card group">
-          <div class="relative">
-            <div class="img-container w-full h-48">
-              <img [src]="relatedProduct.image"
-                   [alt]="relatedProduct.name"
-                   loading="lazy"
-                   (load)="$event.target.classList.add('loaded')"
-                   (error)="$event.target.classList.add('loaded')"
-                   class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-              <div class="img-loading"></div>
-            </div>
-            @if (relatedProduct.discount > 0) {
-            <div class="absolute top-4 left-4">
-              <span class="bg-red-500 text-white px-2 py-1 rounded-full text-xs font-semibold">
-                -{{relatedProduct.discount}}%
-              </span>
-            </div>
-            }
-          </div>
-          <div class="p-4">
-            <h3 class="font-semibold  mb-2">{{relatedProduct.name}}</h3>
-            <div class="flex items-center space-x-2 mb-2">
-              <div class="flex items-center space-x-1">
-                @for (star of getStarsArray(floor(relatedProduct.rating)); track $index) {
-                <svg class="w-4 h-4 rating-star fill-current" [class.is-filled]="star === 1" viewBox="0 0 20 20">
-                  <path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z"/>
-                </svg>
                 }
               </div>
-              <span class="text-sm text-gray-600">{{relatedProduct.rating}}</span>
-            </div>
-            <div class="flex items-center space-x-2">
-              <span class="text-lg font-bold text-primary">{{relatedProduct.price | number:'1.3-3'}} <small>{{ t('currency') }}</small></span>
-              @if (relatedProduct.originalPrice) {
-              <span class="text-sm text-gray-400 line-through">{{relatedProduct.originalPrice | number:'1.3-3'}} <small>{{ t('currency') }}</small></span>
+            } @else {
+              <div class="pd-stage pd-placeholder">
+                <img src="/logo-mark.png" alt="" width="96" height="96">
+                <span>{{ t('noImage') }}</span>
+                @if (discountPercent()) {
+                  <span class="pd-badge"><bdi dir="ltr">-{{ discountPercent() }}%</bdi></span>
+                }
+              </div>
+            }
+          </section>
+
+          <section class="pd-info">
+            <a class="pd-section" routerLink="/product" [queryParams]="p.subCategoryId ? { subCategoryId: p.subCategoryId } : {}">{{ sectionName() }}</a>
+            <h1>{{ name() }}</h1>
+            @if (hasReviews()) {
+              <a class="pd-rating" href="#reviews" [attr.aria-label]="t('rating') + ' ' + p.averageRating">
+                <span class="pd-stars" aria-hidden="true">@for (on of stars(p.averageRating); track $index) { <i [class.is-on]="on">★</i> }</span>
+                <b>{{ p.averageRating | number:'1.1-1' }}</b> <small>({{ p.totalReviews }} {{ t('reviewsCount') }})</small>
+              </a>
+            }
+
+            <div class="pd-price">
+              <b>{{ price() | number:'1.3-3' }}<small>{{ t('currency') }}</small></b>
+              @if (oldPrice()) {
+                <s>{{ oldPrice() | number:'1.3-3' }} {{ t('currency') }}</s>
+                <span class="pd-save">{{ t('youSave') }} {{ oldPrice() - price() | number:'1.3-3' }}</span>
               }
             </div>
-          </div>
-        </a>
+
+            <p class="pd-stock" [class.is-low]="stockState() === 'low'" [class.is-out]="stockState() === 'out'">
+              <i aria-hidden="true"></i>
+              @switch (stockState()) {
+                @case ('out') { {{ t('outOfStock') }} }
+                @case ('low') { {{ t('onlyLeftBefore') }} {{ p.totalInStock }} {{ t('onlyLeftAfter') }} }
+                @default { {{ t('inStock') }} }
+              }
+            </p>
+
+            @for (option of options(); track option.id) {
+              <div class="pd-option" role="group" [attr.aria-label]="optionName(option)">
+                <h2>{{ optionName(option) }}: <span>{{ chosenValueName(option) }}</span></h2>
+                <div class="pd-values">
+                  @for (value of option.values; track value.id) {
+                    @if (value.id != null) {
+                      <button type="button" (click)="choose(option.id!, value.id)" [class.is-on]="isChosen(option.id!, value.id)"
+                              [attr.aria-pressed]="isChosen(option.id!, value.id)">{{ valueName(value) }}</button>
+                    }
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="pd-buy" #buyRow>
+              @if (cartLine(); as line) {
+                <div class="pd-stepper" role="group" [attr.aria-label]="t('inCart')">
+                  <button type="button" class="pd-dec" (click)="decrease()" [attr.aria-label]="t('decreaseQuantity')">−</button>
+                  <span class="pd-qty" aria-live="polite"><b>{{ line.quantity }}</b><small>{{ t('inCart') }}</small></span>
+                  <button type="button" class="pd-inc" (click)="increase()" [disabled]="!canAddMore()" [attr.aria-label]="t('increaseQuantity')">+</button>
+                </div>
+              } @else {
+                <button type="button" class="pd-add" (click)="addToCart()" [disabled]="stockState() === 'out'">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 001 .8h9.2a1 1 0 001-.8L20 8H6" /><circle cx="9" cy="20" r="1.3" /><circle cx="17" cy="20" r="1.3" /></svg>
+                  {{ t('addToCart') }}
+                </button>
+              }
+              <button type="button" class="pd-heart" (click)="toggleWishlist()" [class.is-on]="isInWishlist()" [attr.aria-pressed]="isInWishlist()"
+                      [attr.aria-label]="isInWishlist() ? t('removeFromWishlist') : t('addToWishlist')">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z" /></svg>
+              </button>
+            </div>
+            <button type="button" class="pd-buynow" (click)="buyNow()" [disabled]="stockState() === 'out'">{{ t('buyNow') }} <span aria-hidden="true">{{ currentLanguage() === 'ar' ? '←' : '→' }}</span></button>
+
+            <ul class="pd-facts">
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z" /></svg>
+                <p><b>{{ t('delivery') }}</b><span>{{ shipping.offerText(currentLanguage()) ?? t('deliveryAtCheckout') }}</span></p>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" /></svg>
+                <p><b>{{ t('returns') }}</b><span>{{ t('returnsNote') }} <a routerLink="/terms">{{ t('returnsLink') }}</a></span></p>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18M7 15h3" /></svg>
+                <p><b>{{ t('payment') }}</b><span>{{ t('paymentMethods') }}</span></p>
+              </li>
+            </ul>
+
+            <section class="pd-about">
+              <h2>{{ t('aboutProduct') }}</h2>
+              <p [class.is-clamped]="description().length > 220 && !showFullDescription()">{{ description() }}</p>
+              @if (description().length > 220) {
+                <button type="button" (click)="showFullDescription.set(!showFullDescription())" [attr.aria-expanded]="showFullDescription()">
+                  {{ showFullDescription() ? t('showLess') : t('readMore') }}
+                </button>
+              }
+            </section>
+
+            @if (specs().length) {
+              <section class="pd-specs">
+                <h2>{{ t('specifications') }}</h2>
+                <dl>
+                  @for (detail of specs(); track detail.id) {
+                    <div><dt>{{ specLabel(detail) }}</dt><dd>{{ specValue(detail) }}</dd></div>
+                  }
+                </dl>
+              </section>
+            }
+          </section>
+        </div>
+
+        @if (hasReviews()) {
+          <section class="pd-reviews" id="reviews">
+            <h2>{{ t('reviews') }} <small>({{ p.totalReviews }})</small></h2>
+            @for (review of reviews(); track review.id) {
+              <article>
+                <header>
+                  <b>{{ review.ratingName }}</b>
+                  <span class="pd-stars" [attr.aria-label]="t('rating') + ' ' + review.ratingNumber">@for (on of stars(review.ratingNumber); track $index) { <i [class.is-on]="on" aria-hidden="true">★</i> }</span>
+                  <time>{{ review.createdAt | date:'mediumDate' }}</time>
+                </header>
+                <p>{{ review.content }}</p>
+              </article>
+            }
+          </section>
         }
-      </div>
-    </div>
-    }
+
+        @if (relatedProducts().length) {
+          <section class="pd-related">
+            <header>
+              <h2>{{ t('sameSection') }}</h2>
+              <a routerLink="/product" [queryParams]="{ subCategoryId: p.subCategoryId }">{{ t('viewAll') }} <span aria-hidden="true">{{ currentLanguage() === 'ar' ? '←' : '→' }}</span></a>
+            </header>
+            <div class="pd-related__row">
+              @for (item of relatedProducts(); track item.id) {
+                <app-product-card [product]="item" [lang]="currentLanguage()" [inWishlist]="!!item.isInWishlist"
+                                  (add)="addRelated(item)" (wishlist)="toggleRelatedWishlist(item)" />
+              }
+            </div>
+          </section>
+        }
+
+        <div class="pd-bar" [class.is-visible]="buyBarVisible()" [attr.aria-hidden]="!buyBarVisible()" [attr.inert]="buyBarVisible() ? null : ''">
+          <div class="pd-bar__price">
+            <b>{{ price() | number:'1.3-3' }} {{ t('currency') }}</b>
+            @if (oldPrice()) { <s>{{ oldPrice() | number:'1.3-3' }}</s> }
+          </div>
+          @if (cartLine(); as line) {
+            <div class="pd-stepper">
+              <button type="button" (click)="decrease()" [attr.aria-label]="t('decreaseQuantity')">−</button>
+              <span><b>{{ line.quantity }}</b><small>{{ t('inCart') }}</small></span>
+              <button type="button" (click)="increase()" [disabled]="!canAddMore()" [attr.aria-label]="t('increaseQuantity')">+</button>
+            </div>
+          } @else {
+            <button type="button" class="pd-add" (click)="addToCart()" [disabled]="stockState() === 'out'">{{ t('addToCart') }}</button>
+          }
+        </div>
+      }
     }
   </div>
 </div>
 
-<!-- Toast Component -->
-<app-toast
-  [toasts]="toasts"
-  (close)="onToastClose($event)">
-</app-toast>
+<app-toast [toasts]="toasts" (close)="onToastClose($event)"></app-toast>
