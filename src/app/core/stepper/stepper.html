@@ -15,11 +15,21 @@
     <aside class="checkout-card order-summary" aria-labelledby="summary-heading">
       <h2 id="summary-heading">{{ t('orderSummary') }}</h2>
       <div class="summary-content">
+        @if (priceChanges().length) {
+          <p class="price-notice" role="status">{{ priceNotice() }}</p>
+        }
         @for (item of cartItems(); track item.id) {
           <div class="summary-item">
             <img [src]="item.image" [alt]="item.name" />
             <div class="item-details">
               <h3>{{ item.name }}</h3>
+              @if (item.optionsText) { <p>{{ item.optionsText }}</p> }
+              @if (item.problem) {
+                <p class="line-problem" role="alert">
+                  {{ t(item.problem === 'option-gone' ? 'optionGone' : 'productGone') }}
+                  <a [routerLink]="['/product', item.productId]">{{ t('openProduct') }}</a>
+                </p>
+              }
               <p>{{ t('quantity') }}: {{ item.quantity }}</p>
               <strong><bdi>{{ item.price * item.quantity | currency:'KWD':'code':'1.3-3' }}</bdi></strong>
             </div>

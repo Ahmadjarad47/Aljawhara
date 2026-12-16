@@ -2,6 +2,9 @@ import { Injectable, signal } from '@angular/core';
 import { CartItem, OrderItemCreateDto } from '../../Models/order';
 import { CouponDto, CouponValidationResultDto } from '../Models/coupon';
 import { PreparedBrowserCart } from '../Models/ai-shopping';
+import { ProductDto } from '../../home/product/product.models';
+import { resolveLine } from '../cart/product-options';
+import { productName } from '../seo/seo.schema';
 
 @Injectable({
   providedIn: 'root'
@@ -132,7 +135,8 @@ export class CartService {
         price: product.price,
         quantity: product.quantity,
         addedAt: new Date(),
-        selectedVariants: product.selectedVariants
+        selectedVariants: product.selectedVariants,
+        ...(product.optionsText ? { optionsText: product.optionsText } : {})
       };
       const updatedItems = [...items, newItem];
       return updatedItems;
@@ -168,6 +172,48 @@ export class CartService {
       if (this.appliedCoupon()) this.saveCouponToStorage(this.appliedCoupon(), null);
       return 'added' as const;
     });
+  }
+
+  /**
+   * Re-prices saved lines from the catalog, so the cart shows what the server will charge.
+   * A product missing from `products` is left as it is; `null` means the product is gone.
+   * Returns the localized names of products whose line price changed.
+   */
+  applyCatalog(products: ReadonlyMap<number, ProductDto | null>, lang: 'ar' | 'en' = 'ar'): string[] {
+    const changed = new Set<string>();
+    const items: CartItem[] = [];
+    for (const item of this.cartItems()) {
+      if (!products.has(item.productId)) {
+        items.push(item);
+        continue;
+      }
+      const product = products.get(item.productId);
+      if (!product) {
+        items.push({ ...item, problem: 'product-gone' });
+        continue;
+      }
+      const line = resolveLine(product, item.selectedVariants);
+      if (!line.ok) {
+        items.push({ ...item, problem: 'option-gone' });
+        continue;
+      }
+      if (line.price !== item.price) changed.add(productName(product, lang));
+      const { problem, optionsText, ...rest } = item;
+      const fresh: CartItem = { ...rest, price: line.price, selectedVariants: line.choices,
+        ...(line.optionsText ? { optionsText: line.optionsText } : {}) };
+      // Cleaning can turn two lines into the same product and choice: keep one line with both quantities.
+      const twin = items.findIndex(x => !x.problem && this.sameLine(x, fresh));
+      if (twin >= 0) items[twin] = { ...items[twin], quantity: items[twin].quantity + fresh.quantity };
+      else items.push(fresh);
+    }
+    this.saveCartToStorage(items);
+    return [...changed];
+  }
+
+  private sameLine(a: OrderItemCreateDto, b: OrderItemCreateDto): boolean {
+    const key = (x: OrderItemCreateDto) => x.productId + '|' + Object.entries(x.selectedVariants ?? {})
+      .map(([group, value]) => `${group}:${value}`).sort().join(',');
+    return key(a) === key(b);
   }
 
   // Remove item from cart

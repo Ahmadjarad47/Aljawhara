@@ -16,6 +16,9 @@ h1 { font-size: 32px; line-height: 1.4; font-weight: 700; margin: 0 0 6px; }
 .item-details h3 { font-size: 14px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; margin: 2px 0 8px; }
 .item-details p { color: #81858b; font-size: 12px; margin: 0 0 4px; }
 .item-details strong { font-size: 14px; }
+.item-details .line-problem { color: #a13c36; font-weight: 500; }
+.line-problem a { color: inherit; text-decoration: underline; margin-inline-start: 4px; }
+.price-notice { margin: 0 0 16px; padding: 10px 12px; border-radius: 6px; background: #fff6e5; color: #7a4b00; font-size: 13px; line-height: 1.7; }
 .summary-totals { border-top: 1px solid #e9eaec; padding-top: 18px; margin: 0; }
 .summary-totals > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 14px; }
 dt { color: #7a7f85; }

@@ -1,6 +1,7 @@
 import { Component, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ServiceStepper, PaymentTiming } from '../service-stepper';
 import { CartService } from '../../service/cart-service';
@@ -30,12 +31,14 @@ export class PaymentTimingStepComponent {
       payNowDescription: 'ادفع الآن باستخدام بطاقة الائتمان أو الخصم',
       payOnDelivery: 'الدفع عند الاستلام', payOnDeliveryDescription: 'ادفع نقداً عند استلام الطلب في منزلك',
       failedToCreate: 'تعذر تأكيد الطلب. يرجى المحاولة مجدداً.',
+      optionUnavailable: 'تغيّر خيار "{name}". افتح السلة واختره من جديد.',
     },
     en: {
       paymentTimingTitle: 'Payment method', payNow: 'Pay now',
       payNowDescription: 'Pay now using your credit or debit card',
       payOnDelivery: 'Pay on delivery', payOnDeliveryDescription: 'Pay with cash when you receive your order at home',
       failedToCreate: 'Unable to confirm your order. Please try again.',
+      optionUnavailable: 'An option of "{name}" changed. Open the cart and choose it again.',
     },
   } as const;
   t(key: keyof typeof this.translations.ar): string {
@@ -74,10 +77,19 @@ export class PaymentTimingStepComponent {
       await this.router.navigate(['/checkout/success'], {
         queryParams: { orderId: response.orderId, prepare: '1' },
       });
-    } catch {
-      this.error.set(this.t('failedToCreate'));
+    } catch (error) {
+      this.error.set(this.failureText(error, cartItems));
     } finally {
       this.isCreatingOrder.set(false);
     }
+  }
+
+  /** The server names the product whose option no longer exists; say which cart line that is. */
+  private failureText(error: unknown, cartItems: { productId: number; name: string }[]): string {
+    if (error instanceof HttpErrorResponse && error.error?.code === 'OPTION_UNAVAILABLE') {
+      const line = cartItems.find(item => item.productId === error.error.productId);
+      if (line) return this.t('optionUnavailable').replace('{name}', line.name);
+    }
+    return this.t('failedToCreate');
   }
 }

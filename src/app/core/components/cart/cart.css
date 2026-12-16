@@ -51,6 +51,9 @@
 .remove-item { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: transparent; border: 0; border-radius: 7px; color: #9b9e97; font-size: 22px; transition: background .2s, color .2s; }
 .remove-item:hover { background: #fcf0ee; color: #a13c36; }
 .variant-info { font-size: 11px; color: var(--shop-muted); margin: 2px 0; }
+.line-problem { font-size: 12px; font-weight: 500; color: #a13c36; margin: 6px 0 0; line-height: 1.7; }
+.line-problem a { color: inherit; text-decoration: underline; margin-inline-start: 4px; }
+.price-notice { margin: 0 0 14px; padding: 10px 14px; border-radius: 8px; background: #fff6e5; color: #7a4b00; font-size: 13px; line-height: 1.7; }
 .unit-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
 .price { direction: ltr; display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 750; font-size: 17px; color: var(--shop-green); }
 .price small { font-size: 11px; font-weight: 500; }

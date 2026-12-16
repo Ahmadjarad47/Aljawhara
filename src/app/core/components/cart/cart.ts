@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { catchError, finalize, of } from 'rxjs';
 import { CartService } from '../../service/cart-service';
+import { CartRefresh } from '../../cart/cart-refresh';
 import { CouponService } from '../../service/coupon-service';
 import { OrderSummaryComponent } from '../order-summary/order-summary';
 import { CouponDto, CouponValidationDto, CouponValidationResultDto } from '../../Models/coupon';
@@ -19,6 +20,7 @@ export class Cart implements OnInit, OnDestroy {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private cartService = inject(CartService);
   private couponService = inject(CouponService);
+  private cartRefresh = inject(CartRefresh);
   private languageCheckInterval?: ReturnType<typeof setInterval>;
   private readonly handleStorageChange = (event: StorageEvent) => {
     if (event.key === 'language' && (event.newValue === 'ar' || event.newValue === 'en')) {
@@ -82,7 +84,11 @@ export class Cart implements OnInit, OnDestroy {
       clearCartConfirm: 'هل أنت متأكد أنك تريد مسح سلة التسوق؟',
       variants: 'متغيرات',
       total: 'الإجمالي',
-      quantity: 'الكمية'
+      quantity: 'الكمية',
+      optionGone: 'اختر الخيار من جديد',
+      productGone: 'هذا المنتج لم يعد متوفراً',
+      openProduct: 'افتح المنتج',
+      priceChanged: 'تغيّر سعر: {names}'
     },
     en: {
       breadcrumb: 'Breadcrumb',
@@ -126,7 +132,11 @@ export class Cart implements OnInit, OnDestroy {
       clearCartConfirm: 'Are you sure you want to clear your cart?',
       variants: 'variants',
       total: 'Total',
-      quantity: 'Quantity'
+      quantity: 'Quantity',
+      optionGone: 'Choose the option again',
+      productGone: 'This product is no longer available',
+      openProduct: 'Open product',
+      priceChanged: 'Price changed: {names}'
     }
   };
 
@@ -268,11 +278,28 @@ export class Cart implements OnInit, OnDestroy {
     return this.cartService.hasAppliedCoupon();
   }
 
+  /** Names of products whose saved price changed when the cart was re-read from the catalog. */
+  priceChanges = signal<string[]>([]);
+
+  priceNotice(): string {
+    const separator = this.currentLanguage() === 'ar' ? '، ' : ', ';
+    return this.t('priceChanged').replace('{names}', this.priceChanges().join(separator));
+  }
+
+  private async refreshCart(): Promise<void> {
+    try {
+      this.priceChanges.set((await this.cartRefresh.refresh(this.currentLanguage())).changed);
+    } catch {
+      // Keep the saved cart; the server checks every line again at checkout.
+    }
+  }
+
   ngOnInit() {
     if (!this.isBrowser) return;
     this.updateLanguage();
     window.addEventListener('storage', this.handleStorageChange);
     this.languageCheckInterval = setInterval(this.updateLanguage, 500);
+    void this.refreshCart();
   }
 
   ngOnDestroy() {

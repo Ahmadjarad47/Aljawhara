@@ -74,6 +74,16 @@ describe('product options rule', () => {
     expect(resolveLine(product(1.25, [size()]), { 62: 79, 999: 1 }).ok).toBeFalse();
   });
 
+  it('a not-ok line keeps the valid picks price and text and drops the bad key', () => {
+    const color = (): ProductVariantDto => ({ id: 70, name: 'Color', nameAr: 'اللون', values: [
+      { id: 71, value: 'Red', valueAr: 'احمر', price: 5 },
+      { id: 72, value: 'Black', valueAr: 'اسود', price: 6 },
+    ] });
+    const p = product(1.25, [size(), color()]);
+    expect(resolveLine(p, { 62: 79, 70: 999 })).toEqual({ price: 3.75, optionsText: 'القياس: 28×40', ok: false, choices: { 62: 79 } });
+    expect(resolveLine(p, { 62: 79, 999: 1 })).toEqual({ price: 3.75, optionsText: 'القياس: 28×40', ok: false, choices: { 62: 79 } });
+  });
+
   it('cleaned choices drop single-value keys and keep real ones', () => {
     const line = resolveLine(product(1.25, [single(), size()]), { 3: 4, 62: 78 });
     expect(line).toEqual({ price: 0.25, optionsText: 'القياس: 20×30', ok: true, choices: { 62: 78 } });

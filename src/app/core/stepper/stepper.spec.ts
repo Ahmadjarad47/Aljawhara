@@ -12,6 +12,7 @@ import { UserAddressDto } from '../Models/shipping';
 import { environment } from '../../../environments/environment.development';
 import { environment as paymentEnvironment } from '../../../environments/environment';
 import { createAddressForm, toOrderShippingAddress } from './shipping-address';
+import { CartRefresh } from '../cart/cart-refresh';
 
 const addressUrl = `${environment.apiUrl}Auth/addresses`;
 const ordersUrl = `${paymentEnvironment.apiUrl}Orders`;
@@ -25,6 +26,7 @@ describe('Single-page checkout', () => {
   let cart: CartService;
   let navigate: jasmine.Spy;
   let authenticated: boolean;
+  let refresh: jasmine.Spy;
   let previousStorage: Record<string, string | null>;
   let previousSession: Record<string, string>;
   const storageKeys = ['cart_items', 'applied_coupon', 'checkout_data', 'checkout_step', 'language'];
@@ -45,11 +47,13 @@ describe('Single-page checkout', () => {
         selectedVariants: { 2: 4 } },
     ]));
     authenticated = false;
+    refresh = jasmine.createSpy('refresh').and.resolveTo({ changed: [], hasProblems: false });
     TestBed.configureTestingModule({
       imports: [StepperComponent],
       providers: [
         provideZonelessChangeDetection(), provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
         { provide: ServiceAuth, useValue: { get isAuthenticated() { return authenticated; } } },
+        { provide: CartRefresh, useValue: { refresh } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -131,6 +135,21 @@ describe('Single-page checkout', () => {
     await setInput('phoneNumber', 'invalid');
     fixture.detectChanges();
     expect(confirmButton().disabled).toBeTrue();
+  });
+
+  it('refreshes the cart from the catalog and blocks confirmation while a line has a problem', async () => {
+    cart.applyCatalog(new Map([[10, null]]));
+    refresh.and.resolveTo({ changed: ['رول سفرة طعام'], hasProblems: true });
+    await render();
+    await fillRequired();
+    expect(refresh).toHaveBeenCalledWith('ar');
+    expect(confirmButton().disabled).toBeTrue();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.line-problem')!.textContent).toContain('هذا المنتج لم يعد متوفراً');
+    expect(page.querySelector('.line-problem a')!.getAttribute('href')).toBe('/product/10');
+    expect(page.querySelector('.price-notice')!.textContent).toContain('تغيّر سعر: رول سفرة طعام');
+    await checkout.confirmOrder();
+    http.expectNone(ordersUrl);
   });
 
   it('does not render or submit WhatsApp invoice controls', async () => {

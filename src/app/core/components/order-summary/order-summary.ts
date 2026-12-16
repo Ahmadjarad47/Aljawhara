@@ -47,6 +47,7 @@ export class OrderSummaryComponent implements OnInit, OnDestroy {
   showGuestWarningModal = signal(false);
 
   goToCheckout(): void {
+    if (this.hasProblems()) return;
     if (this.authService.isAuthenticated) {
       this.router.navigate(['/checkout']);
       return;
@@ -91,6 +92,8 @@ export class OrderSummaryComponent implements OnInit, OnDestroy {
   cartItems = input<CartItem[]>([]);
   subtotal = computed(() => this.cartItems().reduce((sum, item) => sum + item.price * item.quantity, 0));
   itemCount = computed(() => this.cartItems().reduce((sum, item) => sum + item.quantity, 0));
+  /** A line whose option or product is gone cannot be ordered until the customer fixes it. */
+  hasProblems = computed(() => this.cartItems().some(item => !!item.problem));
   tax = computed(() => 0);
   discountAmount = computed(() => this.cartService.getDiscountAmount());
   hasAppliedCoupon = computed(() => this.cartService.hasAppliedCoupon());
