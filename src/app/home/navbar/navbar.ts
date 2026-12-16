@@ -9,7 +9,6 @@ import {
   inject,
   signal,
   effect,
-  ElementRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isPlatformBrowser, NgClass } from '@angular/common';
@@ -44,8 +43,6 @@ export class Navbar implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   @ViewChild('mobileMenuTemplate', { static: true }) mobileMenuTemplate!: TemplateRef<any>;
-  @ViewChild('mobileSearchInput', { static: false })
-  mobileSearchInput!: ElementRef<HTMLInputElement>;
 
   // Services
   private cartService = inject(CartService);
@@ -211,7 +208,6 @@ export class Navbar implements OnInit, OnDestroy {
 
   // Mobile bottom navbar state
   activeTab: string = 'home';
-  showMobileSearch: boolean = false;
   showMobileCategories: boolean = false;
   showMobileAccount: boolean = false;
 
@@ -519,35 +515,10 @@ export class Navbar implements OnInit, OnDestroy {
     this.activeTab = tab;
   }
 
-  toggleSearchMobile() {
-    this.showMobileSearch = !this.showMobileSearch;
-    if (this.showMobileSearch) {
-      this.activeTab = 'search';
-      this.showMobileCategories = false;
-      this.showMobileAccount = false;
-      // Focus the input after the view updates
-      setTimeout(() => {
-        if (this.mobileSearchInput?.nativeElement) {
-          this.mobileSearchInput.nativeElement.focus();
-          // Show keyboard on mobile devices
-          this.mobileSearchInput.nativeElement.click();
-        }
-      }, 100);
-    } else {
-      this.updateActiveTabFromRoute();
-    }
-  }
-
-  closeMobileSearch() {
-    this.showMobileSearch = false;
-    this.updateActiveTabFromRoute();
-  }
-
   toggleCategoriesMobile() {
     this.showMobileCategories = !this.showMobileCategories;
     if (this.showMobileCategories) {
       this.activeTab = 'categories';
-      this.showMobileSearch = false;
       this.showMobileAccount = false;
     } else {
       this.updateActiveTabFromRoute();
@@ -563,7 +534,6 @@ export class Navbar implements OnInit, OnDestroy {
     this.showMobileAccount = !this.showMobileAccount;
     if (this.showMobileAccount) {
       this.activeTab = 'account';
-      this.showMobileSearch = false;
       this.showMobileCategories = false;
     } else {
       this.updateActiveTabFromRoute();
@@ -573,12 +543,6 @@ export class Navbar implements OnInit, OnDestroy {
   closeMobileAccount() {
     this.showMobileAccount = false;
     this.updateActiveTabFromRoute();
-  }
-
-  searchPopular(term: string) {
-    this.searchQuery.set(term);
-    this.onSearch();
-    this.closeMobileSearch();
   }
 
   // Authentication methods
@@ -668,10 +632,6 @@ export class Navbar implements OnInit, OnDestroy {
   // Determine which bottom tab should be active based on the current route / overlays
   private updateActiveTabFromRoute(url?: string) {
     // If any mobile overlay is open, keep its tab active
-    if (this.showMobileSearch) {
-      this.activeTab = 'search';
-      return;
-    }
     if (this.showMobileCategories) {
       this.activeTab = 'categories';
       return;

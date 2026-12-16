@@ -155,7 +155,6 @@ nav a .h-0\.5.bg-primary {
 }
 
 /* Mobile overlays */
-.mobile-search-content,
 .mobile-categories-content,
 .mobile-account-content {
   background: linear-gradient(135deg, var(--navbar-color-bg) 0%, rgba(5, 66, 57, 0.03) 100%) !important;
@@ -206,13 +205,11 @@ nav a .h-0\.5.bg-primary {
 
 /* Apply animations */
 
-.mobile-search-content,
 .mobile-categories-content,
 .mobile-account-content {
   animation: slideUp 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
-.mobile-search-content.closing,
 .mobile-categories-content.closing,
 .mobile-account-content.closing {
   animation: slideDown 0.3s cubic-bezier(0.55, 0.06, 0.68, 0.19);
@@ -228,14 +225,12 @@ nav a .h-0\.5.bg-primary {
 
 /* Scrollbar styling */
 .dropdown-menu::-webkit-scrollbar,
-.mobile-search-content::-webkit-scrollbar,
 .mobile-categories-content::-webkit-scrollbar,
 .mobile-account-content::-webkit-scrollbar {
   width: 6px;
 }
 
 .dropdown-menu::-webkit-scrollbar-track,
-.mobile-search-content::-webkit-scrollbar-track,
 .mobile-categories-content::-webkit-scrollbar-track,
 .mobile-account-content::-webkit-scrollbar-track {
   background: rgba(185, 167, 121, 0.1);
@@ -243,7 +238,6 @@ nav a .h-0\.5.bg-primary {
 }
 
 .dropdown-menu::-webkit-scrollbar-thumb,
-.mobile-search-content::-webkit-scrollbar-thumb,
 .mobile-categories-content::-webkit-scrollbar-thumb,
 .mobile-account-content::-webkit-scrollbar-thumb {
   background: var(--navbar-color-accent);
@@ -251,7 +245,6 @@ nav a .h-0\.5.bg-primary {
 }
 
 .dropdown-menu::-webkit-scrollbar-thumb:hover,
-.mobile-search-content::-webkit-scrollbar-thumb:hover,
 .mobile-categories-content::-webkit-scrollbar-thumb:hover,
 .mobile-account-content::-webkit-scrollbar-thumb:hover {
   background: var(--navbar-color-primary);
@@ -272,7 +265,6 @@ input:focus-visible {
 /* Performance optimization */
 .dropdown-menu,
 .mobile-menu,
-.mobile-search-content,
 .mobile-categories-content,
 .mobile-account-content {
   will-change: transform, opacity;
@@ -291,7 +283,6 @@ input:focus-visible {
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }
   
-  .mobile-search-content,
   .mobile-categories-content,
   .mobile-account-content {
     padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
@@ -307,7 +298,6 @@ input:focus-visible {
     border-color: rgba(255, 255, 255, 0.3);
   }
   
-  .mobile-search-content,
   .mobile-category-item {
     background: linear-gradient(135deg, #2a2a2a 0%, #1a1a1a 100%);
     border-color: rgba(255, 255, 255, 0.1);

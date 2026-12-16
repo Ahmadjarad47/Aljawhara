@@ -100,6 +100,13 @@ describe('Navbar header (search first)', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('leaves search to the header, so the phone bottom bar has no search tab', () => {
+    const labels = [...el.querySelectorAll('.bottom-nav > div > *')].map(item => item.textContent!.trim());
+    expect(labels.length).toBe(5);
+    expect(labels.some(label => label.includes('بحث'))).toBeFalse();
+    expect(el.querySelector('.mobile-search-overlay')).toBeNull();
+  });
+
   it('offers the categories as a search scope', () => {
     const options = [...el.querySelectorAll<HTMLOptionElement>('.hdr-search__scope option')].map(option => option.textContent!.trim());
     expect(options).toEqual(['كل الفئات', 'برطمانات', 'اكياس']);
