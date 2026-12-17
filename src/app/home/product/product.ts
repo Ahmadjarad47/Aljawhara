@@ -26,8 +26,8 @@ export interface Filters {
 }
 
 /** Sorts the server supports (ProductRepository.GetProductsAsync); anything else falls back to newest. */
-export type ProductSort = 'newest' | 'bestDiscount' | 'highRating' | 'oldest';
-const SORTS: readonly ProductSort[] = ['newest', 'bestDiscount', 'highRating', 'oldest'];
+export type ProductSort = 'newest' | 'bestDiscount' | 'priceAsc' | 'priceDesc' | 'highRating' | 'oldest';
+const SORTS: readonly ProductSort[] = ['newest', 'bestDiscount', 'priceAsc', 'priceDesc', 'highRating', 'oldest'];
 /** Older links still in the wild (header, shared URLs) mapped to the closest supported sort. */
 const SORT_ALIASES: Record<string, ProductSort> = { mostRating: 'highRating' };
 
@@ -145,6 +145,8 @@ export class Product implements OnInit, OnDestroy {
       sort_bestDiscount: 'أكبر خصم',
       sort_highRating: 'الأعلى تقييماً',
       sort_oldest: 'الأقدم',
+      sort_priceAsc: 'السعر: من الأقل',
+      sort_priceDesc: 'السعر: من الأعلى',
       // Sort options
       newestFirst: 'الأحدث أولاً',
       oldestFirst: 'الأقدم أولاً',
@@ -240,6 +242,8 @@ export class Product implements OnInit, OnDestroy {
       sort_bestDiscount: 'Biggest discount',
       sort_highRating: 'Top rated',
       sort_oldest: 'Oldest',
+      sort_priceAsc: 'Price: low to high',
+      sort_priceDesc: 'Price: high to low',
       // Sort options
       newestFirst: 'Newest First',
       oldestFirst: 'Oldest First',

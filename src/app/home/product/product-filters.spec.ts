@@ -79,10 +79,23 @@ describe('Products page filters (horizontal bar, URL as the source of truth)', (
   });
 
   it('falls back from sorts the server does not support', async () => {
-    await setUrl({ sortBy: 'priceAsc' });
+    await setUrl({ sortBy: 'nameAsc' });
     expect(page.sortBy()).toBe('newest');
     await setUrl({ sortBy: 'mostRating' });
     expect(page.sortBy()).toBe('highRating');
+  });
+
+  it('sorts by price both ways and sends it to the server', async () => {
+    await setUrl({ sortBy: 'priceAsc' });
+    expect(page.sortBy()).toBe('priceAsc');
+    expect(page.filters$()).toEqual(jasmine.objectContaining({ sortBy: 'priceAsc' }));
+    await setUrl({ sortBy: 'priceDesc' });
+    expect(page.sortBy()).toBe('priceDesc');
+    expect(page.sortLabel('priceAsc')).toBe('السعر: من الأقل');
+    expect(page.sortLabel('priceDesc')).toBe('السعر: من الأعلى');
+    const options = [...fixture.nativeElement.querySelectorAll('select.fselect option')].map((o: HTMLOptionElement) => o.value);
+    expect(options).toContain('priceAsc');
+    expect(options).toContain('priceDesc');
   });
 
   const lastQuery = () => navigate.calls.mostRecent().args[1].queryParams as Params;
