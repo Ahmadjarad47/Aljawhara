@@ -67,7 +67,8 @@ export class PaymentTimingStepComponent {
         productId, name, image, price, quantity, selectedVariants,
       })),
       shippingAddress: toOrderShippingAddress(address),
-      couponCode: this.cartService.getAppliedCoupon()?.code ?? null,
+      // Only a coupon whose discount is shown (validated for this subtotal) goes with the order.
+      couponCode: this.cartService.hasAppliedCoupon() ? this.cartService.getAppliedCoupon()!.code : null,
       paymentMethod: this.selectedTiming() === 'on_delivery' ? 2 : 4,
     };
     try {

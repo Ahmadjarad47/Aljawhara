@@ -14,14 +14,16 @@
     </label>
   </fieldset>
 
-  @if (!variants().length) {
+  <!-- Until some group has two choices the customer cannot choose: the base price is what is charged. -->
+  @if (!hasRealGroup()) {
     <label class="fixed-price option-field">
       <span>{{ language() === 'ar' ? 'بكم تبيع المنتج؟' : 'What is the selling price?' }}</span>
       <div class="money-input"><input type="number" [id]="idPrefix() + '-base-price'" min="0.01" step="0.001" required dir="ltr"
         [disabled]="disabled()" [ngModel]="basePrice()" [ngModelOptions]="{standalone: true}" (ngModelChange)="basePriceChange.emit($event)" />
         <b>{{ language() === 'ar' ? 'د.ك' : 'KWD' }}</b></div>
     </label>
-  } @else {
+  }
+  @if (variants().length) {
     <div class="options-guide"><strong>{{ t('guide') }}</strong>
       <span>{{ language() === 'ar' ? 'مثال: عبوة 10 قطع ← 1.500 د.ك  ·  عبوة 20 قطعة ← 2.500 د.ك' : 'Example: 10-piece pack → 1.500 KWD · 20-piece pack → 2.500 KWD' }}</span>
     </div>

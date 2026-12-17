@@ -2,6 +2,11 @@ import { ProductVariantUpdateDto } from './product.models';
 
 export type ProductOptions = ProductVariantUpdateDto[];
 
+/** A real group has more than one value; a single-value group (often ".") is no choice and checkout ignores it. */
+export function hasRealOptionGroup(groups: ProductOptions): boolean {
+  return groups.some(group => group.values.length > 1);
+}
+
 export function optionsError(groups: ProductOptions, language: 'ar' | 'en'): string | null {
   const ar = language === 'ar';
   const names = new Set<string>();

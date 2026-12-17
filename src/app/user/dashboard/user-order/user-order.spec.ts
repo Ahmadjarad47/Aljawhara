@@ -102,6 +102,7 @@ describe('My orders status display', () => {
     const items = Array.from(fixture.nativeElement.querySelectorAll('.order-product-info')) as HTMLElement[];
     expect(items.length).toBe(2);
     expect(items[0].querySelector('.order-product-option')?.textContent?.trim()).toBe('المقاس: كبير');
+    expect(items[0].querySelector('.order-product-option bdi')?.textContent).toBe('المقاس: كبير');
     expect(items[1].querySelector('.order-product-option')).toBeNull();
   });
 

@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { ProductDto } from '../../home/product/product.models';
 import { ProductVariantDto } from '../../admin/product/product.models';
 import { ProductService } from '../../home/product/product-service';
@@ -60,7 +60,7 @@ describe('CartRefresh', () => {
 
     const result = await refresh.refresh();
 
-    expect(result).toEqual({ changed: ['أكياس'], hasProblems: false });
+    expect(result).toEqual({ changed: ['أكياس'], hasProblems: false, unverified: false, unverifiedIds: [] });
     const [item] = cart.getCartItems();
     expect(item.price).toBe(3.75);
     expect(item.optionsText).toBe('القياس: 28×40');
@@ -84,7 +84,7 @@ describe('CartRefresh', () => {
 
     const result = await refresh.refresh();
 
-    expect(result).toEqual({ changed: [], hasProblems: true });
+    expect(result).toEqual({ changed: [], hasProblems: true, unverified: false, unverifiedIds: [] });
     const [item] = cart.getCartItems();
     expect(item.problem).toBe('option-gone');
     expect(item.price).toBe(0.25);
@@ -96,7 +96,7 @@ describe('CartRefresh', () => {
 
     const result = await refresh.refresh();
 
-    expect(result).toEqual({ changed: [], hasProblems: true });
+    expect(result).toEqual({ changed: [], hasProblems: true, unverified: false, unverifiedIds: [] });
     expect(cart.getCartItems()[0].problem).toBe('product-gone');
     expect(JSON.parse(localStorage.getItem('cart_items')!)[0].problem).toBe('product-gone');
   });
@@ -109,7 +109,7 @@ describe('CartRefresh', () => {
 
     const result = await refresh.refresh();
 
-    expect(result).toEqual({ changed: [], hasProblems: false });
+    expect(result).toEqual({ changed: [], hasProblems: false, unverified: true, unverifiedIds: [104] });
     const [item] = cart.getCartItems();
     expect(item.price).toBe(0.25);
     expect(item.problem).toBeUndefined();
@@ -123,7 +123,7 @@ describe('CartRefresh', () => {
 
     const result = await refresh.refresh();
 
-    expect(result).toEqual({ changed: [], hasProblems: false });
+    expect(result).toEqual({ changed: [], hasProblems: false, unverified: false, unverifiedIds: [] });
     const [item] = cart.getCartItems();
     expect(item.selectedVariants).toEqual({});
     expect(item.optionsText).toBeUndefined();
@@ -152,15 +152,139 @@ describe('CartRefresh', () => {
     catalog[104] = () => of(product(104, 1.25, [size()]));
     const { refresh, cart } = setup();
 
-    expect(await refresh.refresh()).toEqual({ changed: [], hasProblems: false });
+    expect(await refresh.refresh()).toEqual({ changed: [], hasProblems: false, unverified: false, unverifiedIds: [] });
     expect(cart.getCartItems()[0].problem).toBeUndefined();
+  });
+
+  it('marks a gone product, leaves an unreadable one alone and reports the refresh as unverified', async () => {
+    seed([
+      line({ id: 'a', productId: 55, price: 2 }),
+      line({ id: 'b', productId: 104, price: 0.25, selectedVariants: { 62: 999 } }),
+    ]);
+    catalog[104] = status(0);
+    const { refresh, cart } = setup();
+
+    const result = await refresh.refresh();
+
+    expect(result).toEqual({ changed: [], hasProblems: true, unverified: true, unverifiedIds: [104] });
+    const [gone, unread] = cart.getCartItems();
+    expect(gone.problem).toBe('product-gone');
+    expect(unread).toEqual(jasmine.objectContaining({ price: 0.25, selectedVariants: { 62: 999 } }));
+    expect(unread.problem).toBeUndefined();
+  });
+
+  for (const code of [500, 429]) {
+    it(`treats a ${code} as unverified, not as a gone product`, async () => {
+      seed([line({ id: 'a', productId: 104, price: 0.25, selectedVariants: { 62: 79 } })]);
+      catalog[104] = status(code);
+      const { refresh, cart } = setup();
+
+      expect(await refresh.refresh()).toEqual({ changed: [], hasProblems: false, unverified: true, unverifiedIds: [104] });
+      expect(cart.getCartItems()[0].problem).toBeUndefined();
+    });
+  }
+
+  it('gives up on a product that does not answer within 8 seconds', async () => {
+    jasmine.clock().install();
+    try {
+      seed([line({ id: 'a', productId: 104, price: 0.25, selectedVariants: { 62: 79 } })]);
+      catalog[104] = () => NEVER;
+      const { refresh } = setup();
+
+      const pending = refresh.refresh();
+      await Promise.resolve();
+      jasmine.clock().tick(8001);
+
+      expect(await pending).toEqual({ changed: [], hasProblems: false, unverified: true, unverifiedIds: [104] });
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('reads each product once for two refreshes within a minute', async () => {
+    seed([
+      line({ id: 'a', productId: 104, price: 3.75, selectedVariants: { 62: 79 } }),
+      line({ id: 'b', productId: 7, price: 6.75 }),
+    ]);
+    catalog[104] = () => of(product(104, 1.25, [size()]));
+    catalog[7] = () => of(product(7, 6.75));
+    const { refresh } = setup();
+
+    await refresh.refresh();
+    await refresh.refresh();
+
+    expect(getProductById).toHaveBeenCalledTimes(2);
+    expect(getProductById.calls.allArgs().map(args => args[0]).sort()).toEqual([104, 7]);
+  });
+
+  it('reads a product again once the minute has passed', async () => {
+    let now = 1_000_000;
+    spyOn(Date, 'now').and.callFake(() => now);
+    seed([line({ id: 'b', productId: 7, price: 6.75 })]);
+    catalog[7] = () => of(product(7, 6.75));
+    const { refresh } = setup();
+
+    await refresh.refresh();
+    now += 59_000;
+    await refresh.refresh();
+    expect(getProductById).toHaveBeenCalledTimes(1);
+    now += 2_000;
+    await refresh.refresh();
+    expect(getProductById).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries only the products that could not be read', async () => {
+    seed([
+      line({ id: 'a', productId: 104, price: 3.75, selectedVariants: { 62: 79 } }),
+      line({ id: 'b', productId: 7, price: 6.75 }),
+    ]);
+    catalog[104] = status(503);
+    catalog[7] = () => of(product(7, 6.75));
+    const { refresh } = setup();
+
+    expect((await refresh.refresh()).unverifiedIds).toEqual([104]);
+    catalog[104] = () => of(product(104, 1.25, [size()]));
+    const retried = await refresh.refresh();
+
+    expect(retried.unverified).toBeFalse();
+    expect(getProductById.calls.allArgs().map(args => args[0])).toEqual([104, 7, 104]);
+  });
+
+  it('reads at most six products at the same time', async () => {
+    const ids = [1, 2, 3, 4, 5, 6, 7, 8];
+    seed(ids.map(id => line({ id: `l${id}`, productId: id, price: 1 })));
+    let active = 0;
+    let most = 0;
+    const answers: (() => void)[] = [];
+    for (const id of ids) {
+      catalog[id] = () => new Observable<ProductDto>(subscriber => {
+        active++;
+        most = Math.max(most, active);
+        answers.push(() => { subscriber.next(product(id, 1)); subscriber.complete(); });
+        return () => active--;
+      });
+    }
+    const { refresh } = setup();
+
+    const pending = refresh.refresh();
+    await Promise.resolve();
+    expect(getProductById).toHaveBeenCalledTimes(6);
+    while (answers.length) {
+      answers.shift()!();
+      await Promise.resolve();
+    }
+    const result = await pending;
+
+    expect(getProductById).toHaveBeenCalledTimes(8);
+    expect(most).toBe(6);
+    expect(result.unverified).toBeFalse();
   });
 
   it('does not call the catalog for an empty cart', async () => {
     seed([]);
     const { refresh } = setup();
 
-    expect(await refresh.refresh()).toEqual({ changed: [], hasProblems: false });
+    expect(await refresh.refresh()).toEqual({ changed: [], hasProblems: false, unverified: false, unverifiedIds: [] });
     expect(getProductById).not.toHaveBeenCalled();
   });
 });

@@ -17,7 +17,9 @@ h1 { font-size: 32px; line-height: 1.4; font-weight: 700; margin: 0 0 6px; }
 .item-details p { color: #81858b; font-size: 12px; margin: 0 0 4px; }
 .item-details strong { font-size: 14px; }
 .item-details .line-problem { color: #a13c36; font-weight: 500; }
-.line-problem a { color: inherit; text-decoration: underline; margin-inline-start: 4px; }
+.line-problem a, .link-action { color: inherit; text-decoration: underline; margin-inline-start: 4px; }
+.link-action { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.link-action:disabled { opacity: .6; cursor: default; }
 .price-notice { margin: 0 0 16px; padding: 10px 12px; border-radius: 6px; background: #fff6e5; color: #7a4b00; font-size: 13px; line-height: 1.7; }
 .summary-totals { border-top: 1px solid #e9eaec; padding-top: 18px; margin: 0; }
 .summary-totals > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 14px; }
@@ -26,7 +28,10 @@ dd { margin: 0; white-space: nowrap; }
 .summary-totals .grand-total { border-top: 1px solid #d8dadd; padding-top: 20px; margin-top: 14px; font-size: 19px; font-weight: 700; }
 .grand-total dt { color: #16191d; }
 .grand-total dd { color: #075448; }
-.checkout-actions { grid-column: 1; display: flex; align-items: center; gap: 16px; border-top: 1px solid #e9eaec; padding-top: 14px; }
+.checkout-actions { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; border-top: 1px solid #e9eaec; padding-top: 14px; }
+/* Always present so screen readers hear it appear; the negative margin cancels the gap while it is empty. */
+.fix-lines { flex-basis: 100%; margin: -16px 0 0; color: #a13c36; font-size: 13px; font-weight: 500; }
+.fix-lines:not(:empty) { margin-top: -6px; }
 .checkout-actions button, .checkout-actions a { display: inline-flex; align-items: center; justify-content: center; gap: 28px; height: 48px; border-radius: 5px; font-size: 15px; font-weight: 600; text-decoration: none; }
 .confirm-order { color: #fff; background: #054239; border: 1px solid #054239; min-width: 255px; padding: 0 24px; }
 .confirm-order:hover { background: #04352f; }

@@ -462,7 +462,7 @@
                   <span class="review-label">{{ currentLanguage() === 'ar' ? 'مراجعة سريعة' : 'Quick review' }}</span>
                   <h4>{{ currentLanguage() === 'ar' ? newProduct.titleAr || newProduct.title : newProduct.title || newProduct.titleAr }}</h4>
                   <p>{{ currentLanguage() === 'ar' ? 'المتوفر للبيع' : 'Available stock' }}: <strong>{{ newProduct.totalInStock }}</strong></p>
-                  @if (!productVariants().length) { <div class="review-price">{{ newProduct.newPrice | number:'1.3-3' }} <small>{{ currentLanguage() === 'ar' ? 'د.ك' : 'KWD' }}</small></div> }
+                  @if (!hasRealOptionGroup(productVariants())) { <div class="review-price">{{ newProduct.newPrice | number:'1.3-3' }} <small>{{ currentLanguage() === 'ar' ? 'د.ك' : 'KWD' }}</small></div> }
                   @for (group of productVariants(); track $index) {
                     @if (productVariants().length > 1) { <h5>{{ currentLanguage() === 'ar' ? group.nameAr || group.name : group.name || group.nameAr }}</h5> }
                     @for (choice of group.values; track $index) {
@@ -699,7 +699,7 @@
                   <span class="review-label">{{ currentLanguage() === 'ar' ? 'مراجعة سريعة' : 'Quick review' }}</span>
                   <h4>{{ currentLanguage() === 'ar' ? editProduct.titleAr || editProduct.title : editProduct.title || editProduct.titleAr }}</h4>
                   <p>{{ currentLanguage() === 'ar' ? 'المتوفر للبيع' : 'Available stock' }}: <strong>{{ editProduct.totalInStock }}</strong></p>
-                  @if (!editProductVariants().length) { <div class="review-price">{{ editProduct.newPrice | number:'1.3-3' }} <small>{{ currentLanguage() === 'ar' ? 'د.ك' : 'KWD' }}</small></div> }
+                  @if (!hasRealOptionGroup(editProductVariants())) { <div class="review-price">{{ editProduct.newPrice | number:'1.3-3' }} <small>{{ currentLanguage() === 'ar' ? 'د.ك' : 'KWD' }}</small></div> }
                   @for (group of editProductVariants(); track $index) {
                     @if (editProductVariants().length > 1) { <h5>{{ currentLanguage() === 'ar' ? group.nameAr || group.name : group.name || group.nameAr }}</h5> }
                     @for (choice of group.values; track $index) {

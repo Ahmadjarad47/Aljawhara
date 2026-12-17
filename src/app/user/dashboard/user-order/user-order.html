@@ -323,7 +323,7 @@
                     <div class="order-product-info">
                       <h4>{{ item.name }}</h4>
                       @if (item.optionsText) {
-                        <small class="order-product-option">{{ item.optionsText }}</small>
+                        <small class="order-product-option"><bdi>{{ item.optionsText }}</bdi></small>
                       }
                       <p>
                         {{ t('quantity') }}: {{ item.quantity }}

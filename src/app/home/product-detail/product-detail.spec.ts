@@ -157,6 +157,52 @@ describe('Product detail page', () => {
     fixture.destroy();
   });
 
+  const sized = () => ({ ...base, variants: [
+    { id: 62, name: 'Size', nameAr: 'القياس', values: [
+      { id: 78, value: '20x30', valueAr: '20×30', price: 0.25 },
+      { id: 79, value: '28x40', valueAr: '28×40', price: 3.75 }
+    ] }
+  ] } as unknown as ProductDto);
+
+  it('starts on the first size and shows its price on first load', async () => {
+    product = sized();
+    const { fixture, el } = await render();
+
+    const buttons = el.querySelector('.pd-option')!.querySelectorAll('button');
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+    expect(buttons[1].getAttribute('aria-pressed')).toBe('false');
+    expect(el.querySelector('.pd-price b')!.textContent).toContain('0.250');
+    fixture.destroy();
+  });
+
+  it('re-adding the product replaces a line whose option is gone and keeps its quantity', async () => {
+    product = sized();
+    cart.items.set([{ id: 'old', productId: 1, name: 'x', image: '', price: 1, quantity: 3, addedAt: new Date(),
+      selectedVariants: { 62: 999 }, problem: 'option-gone' }]);
+    const { fixture, el } = await render();
+
+    await click(fixture, el.querySelector('.pd-buy .pd-add'));
+
+    expect(cart.items().length).toBe(1);
+    expect(cart.items()[0]).toEqual(jasmine.objectContaining({ quantity: 3, price: 0.25, selectedVariants: { 62: 78 } }));
+    expect(cart.items().some(item => !!item.problem)).toBeFalse();
+    fixture.destroy();
+  });
+
+  it('caps the replacing line at the stock and ignores flagged lines when counting stock', async () => {
+    product = { ...sized(), totalInStock: 2 };
+    cart.items.set([{ id: 'old', productId: 1, name: 'x', image: '', price: 1, quantity: 5, addedAt: new Date(),
+      selectedVariants: { 62: 999 }, problem: 'option-gone' }]);
+    const { fixture, el } = await render();
+
+    await click(fixture, el.querySelector('.pd-buy .pd-add'));
+
+    expect(cart.items().length).toBe(1);
+    expect(cart.items()[0].quantity).toBe(2);
+    expect(cart.items()[0].problem).toBeUndefined();
+    fixture.destroy();
+  });
+
   it('adds one item with the Arabic name and the logo when the product has no image, then shows a counter', async () => {
     const { fixture, el } = await render();
     await click(fixture, el.querySelector('.pd-buy .pd-add'));

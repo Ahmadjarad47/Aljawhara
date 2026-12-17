@@ -90,11 +90,13 @@ describe('Product modal option submission', () => {
     await nextStep();
     fixture.nativeElement.querySelector('[value="options"]').click();
     await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('#create-product-options-base-price')).toBeNull();
+    // One choice is not a choice yet: the base price still decides what is charged, so it stays visible.
+    expect(fixture.nativeElement.querySelector('#create-product-options-base-price')).not.toBeNull();
     await enter('create-product-options-choice-0-0', 'عبوة 10 قطع');
     await enter('create-product-options-price-0-0', '1.5');
     fixture.nativeElement.querySelector('.add-choice').click();
     await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('#create-product-options-base-price')).toBeNull();
     await enter('create-product-options-choice-0-1', 'عبوة 20 قطعة');
     await enter('create-product-options-price-0-1', '2.5');
     await nextStep();
@@ -175,7 +177,7 @@ describe('Product modal option submission', () => {
     expect(newPrice).toBe('6.75');
   });
 
-  it('falls back to the single choice price when no valid price was typed', async () => {
+  it('asks for the base price while no option group has two choices', async () => {
     fixture.componentInstance.newProduct.newPrice = 0;
     await nextStep();
     fixture.nativeElement.querySelector('[value="options"]').click();
@@ -183,13 +185,38 @@ describe('Product modal option submission', () => {
     await enter('create-product-options-choice-0-0', 'عبوة 10 قطع');
     await enter('create-product-options-price-0-0', '2.5');
     await nextStep();
+    expect(fixture.componentInstance.productEditorStep()).toBe(1);
+    expect(fixture.nativeElement.querySelector('.wizard-error').textContent).toContain('0.010');
+    http.expectNone(request => request.method === 'POST');
+
+    await enter('create-product-options-base-price', '3.5');
+    await nextStep();
+    expect(fixture.nativeElement.querySelector('.product-review .review-price').textContent).toContain('3.500');
     fixture.nativeElement.querySelector('.save-product').click();
     await fixture.whenStable();
     const request = http.expectOne(request => request.url === url && request.method === 'POST');
-    expect((request.request.body as FormData).get('newPrice')).toBe('2.5');
+    expect((request.request.body as FormData).get('newPrice')).toBe('3.5');
     request.flush({ id: 1 });
     http.match(request => request.method === 'GET').forEach(request => request.flush(page));
     await fixture.whenStable();
+  });
+
+  it('shows the base price with its value when editing a product whose only group has one value', async () => {
+    fixture.componentInstance.showAddModal.set(false);
+    fixture.componentInstance.editProductStart({ ...fixture.componentInstance.newProduct, id: 7, newPrice: 6.75,
+      images: [], productDetails: [], variants: [{ id: 11, name: '.', nameAr: '.',
+        values: [{ id: 21, value: '.', valueAr: '.', price: 1 }] }] } as unknown as ProductDto);
+    await fixture.whenStable();
+    await nextStep();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const input = fixture.nativeElement.querySelector('#edit-product-options-base-price') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    expect(input.value).toBe('6.75');
+    await nextStep();
+    expect(fixture.nativeElement.querySelector('.product-review .review-price').textContent).toContain('6.750');
+    fixture.componentInstance.showEditModal.set(false);
   });
 
   it('uses the cheapest real option', async () => {

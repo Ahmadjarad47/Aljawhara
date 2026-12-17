@@ -13,6 +13,8 @@ import { environment } from '../../../environments/environment.development';
 import { environment as paymentEnvironment } from '../../../environments/environment';
 import { createAddressForm, toOrderShippingAddress } from './shipping-address';
 import { CartRefresh } from '../cart/cart-refresh';
+import { CouponDto } from '../Models/coupon';
+import { ProductDto } from '../../home/product/product.models';
 
 const addressUrl = `${environment.apiUrl}Auth/addresses`;
 const ordersUrl = `${paymentEnvironment.apiUrl}Orders`;
@@ -47,7 +49,7 @@ describe('Single-page checkout', () => {
         selectedVariants: { 2: 4 } },
     ]));
     authenticated = false;
-    refresh = jasmine.createSpy('refresh').and.resolveTo({ changed: [], hasProblems: false });
+    refresh = jasmine.createSpy('refresh').and.resolveTo({ changed: [], hasProblems: false, unverified: false, unverifiedIds: [] });
     TestBed.configureTestingModule({
       imports: [StepperComponent],
       providers: [
@@ -139,17 +141,97 @@ describe('Single-page checkout', () => {
 
   it('refreshes the cart from the catalog and blocks confirmation while a line has a problem', async () => {
     cart.applyCatalog(new Map([[10, null]]));
-    refresh.and.resolveTo({ changed: ['رول سفرة طعام'], hasProblems: true });
+    refresh.and.resolveTo({ changed: ['رول سفرة طعام'], hasProblems: true, unverified: false, unverifiedIds: [] });
     await render();
     await fillRequired();
     expect(refresh).toHaveBeenCalledWith('ar');
     expect(confirmButton().disabled).toBeTrue();
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.querySelector('.line-problem')!.textContent).toContain('هذا المنتج لم يعد متوفراً');
-    expect(page.querySelector('.line-problem a')!.getAttribute('href')).toBe('/product/10');
+    const problem = page.querySelector('.line-problem')!;
+    expect(problem.textContent).toContain('هذا المنتج لم يعد متوفراً');
+    expect(problem.getAttribute('role')).toBeNull();
+    expect(problem.querySelector('a')).toBeNull();
+    expect(problem.querySelector('button')!.textContent).toContain('احذف السطر');
     expect(page.querySelector('.price-notice')!.textContent).toContain('تغيّر سعر: رول سفرة طعام');
+    const summary = page.querySelector('#checkout-fix-lines')!;
+    expect(summary.textContent!.trim()).toBe('صحّح الأسطر المعلّمة للمتابعة');
+    expect(summary.getAttribute('aria-live')).toBe('polite');
+    expect(confirmButton().getAttribute('aria-describedby')).toBe('checkout-fix-lines');
+    expect(page.querySelectorAll('[role="alert"]').length).toBe(0);
     await checkout.confirmOrder();
     http.expectNone(ordersUrl);
+
+    (problem.querySelector('button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(cart.getCartItems()).toEqual([]);
+  });
+
+  it('asks to choose the option again with a product link when an option is gone', async () => {
+    cart.applyCatalog(new Map([[10, { id: 10, title: 'Roll', titleAr: 'رول', newPrice: 2.5, variants: [
+      { id: 2, name: 'Size', nameAr: 'المقاس', values: [{ id: 5, value: 'S', valueAr: 'ص', price: 2 }, { id: 6, value: 'L', valueAr: 'ك', price: 3 }] },
+    ] } as unknown as ProductDto]]));
+    await render();
+    const problem = (fixture.nativeElement as HTMLElement).querySelector('.line-problem')!;
+    expect(problem.textContent).toContain('اختر الخيار من جديد أو احذف هذا السطر');
+    expect(problem.querySelector('a')!.getAttribute('href')).toBe('/product/10');
+    expect(problem.querySelector('button')).not.toBeNull();
+  });
+
+  it('keeps confirmation disabled while the cart is being refreshed', async () => {
+    let finish!: (value: { changed: string[]; hasProblems: boolean; unverified: boolean; unverifiedIds: number[] }) => void;
+    refresh.and.returnValue(new Promise(resolve => finish = resolve));
+    await render();
+    await fillRequired();
+    expect(confirmButton().disabled).toBeTrue();
+    finish({ changed: [], hasProblems: false, unverified: false, unverifiedIds: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(confirmButton().disabled).toBeFalse();
+  });
+
+  it('blocks confirmation when a line with options could not be checked, until a retry succeeds', async () => {
+    refresh.and.resolveTo({ changed: [], hasProblems: false, unverified: true, unverifiedIds: [10] });
+    await render();
+    await fillRequired();
+    const page = fixture.nativeElement as HTMLElement;
+    const notice = page.querySelector('.refresh-notice')!;
+    expect(notice.textContent).toContain('تعذر التحقق من الأسعار الحالية');
+    expect(confirmButton().disabled).toBeTrue();
+    await checkout.confirmOrder();
+    http.expectNone(ordersUrl);
+
+    refresh.and.resolveTo({ changed: [], hasProblems: false, unverified: false, unverifiedIds: [] });
+    (notice.querySelector('button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(page.querySelector('.refresh-notice')).toBeNull();
+    expect(confirmButton().disabled).toBeFalse();
+  });
+
+  it('only warns when the lines that could not be checked have no options', async () => {
+    cart.removeItem('item-1');
+    cart.addItem({ productId: 10, name: 'رول', image: '', price: 2.5, quantity: 1 });
+    refresh.and.resolveTo({ changed: [], hasProblems: false, unverified: true, unverifiedIds: [10] });
+    await render();
+    await fillRequired();
+    expect(fixture.nativeElement.querySelector('.refresh-notice')).not.toBeNull();
+    expect(confirmButton().disabled).toBeFalse();
+  });
+
+  it('does not send a coupon whose discount is no longer shown', async () => {
+    // Validated for a subtotal of 2, but the cart now holds 2.5: the coupon stays, its amounts do not.
+    cart.applyCoupon({ code: 'OLD10' } as CouponDto,
+      { isValid: true, message: '', coupon: null, discountAmount: 0.2, finalAmount: 1.8 }, 2);
+    expect(cart.getAppliedCoupon()?.code).toBe('OLD10');
+    await render();
+    await fillRequired();
+    expect(checkout.total()).toBe(4.5);
+    confirmButton().click(); await fixture.whenStable();
+    const request = http.expectOne(ordersUrl);
+    expect(request.request.body.couponCode).toBeNull();
+    request.flush({ orderId: 93, paymentInitializationStatus: 0 }); await fixture.whenStable();
   });
 
   it('does not render or submit WhatsApp invoice controls', async () => {

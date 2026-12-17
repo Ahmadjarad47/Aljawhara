@@ -8,7 +8,7 @@ import { ToastService } from '../../services/toast.service';
 import { ImageCompressionService } from '../../services/image-compression.service';
 import { ToastComponent } from '../../core/components/toast/toast.component';
 import { ProductOptionsEditor } from './product-options-editor';
-import { optionsError, prepareOptions } from './product-options';
+import { hasRealOptionGroup, optionsError, prepareOptions } from './product-options';
 import { 
   ProductDto, 
   ProductCreateWithFilesDto, 
@@ -393,13 +393,20 @@ export class Product implements OnInit, OnDestroy {
         message = ar ? 'أدخل كمية متوفرة صحيحة، صفر أو أكثر.' : 'Enter a whole stock quantity of zero or more.';
       else if (product.oldPrice < 0)
         message = ar ? 'السعر قبل التخفيض يجب أن يكون صفراً أو أكثر.' : 'The previous price must be zero or more.';
-      else if (variants.length) message = optionsError(variants, this.currentLanguage()) ?? '';
-      else if (typeof product.newPrice !== 'number' || !Number.isFinite(product.newPrice) || product.newPrice < 0.01)
-        message = ar ? 'أدخل سعر بيع المنتج (0.010 د.ك على الأقل).' : 'Enter a selling price of at least 0.010 KWD.';
+      else {
+        if (variants.length) message = optionsError(variants, this.currentLanguage()) ?? '';
+        // Without a real group (two or more values) the base price is what is charged, so it is required as without options.
+        if (!message && !hasRealOptionGroup(variants)
+          && (typeof product.newPrice !== 'number' || !Number.isFinite(product.newPrice) || product.newPrice < 0.01))
+          message = ar ? 'أدخل سعر بيع المنتج (0.010 د.ك على الأقل).' : 'Enter a selling price of at least 0.010 KWD.';
+      }
     }
     this.productStepError.set(message);
     return !message;
   }
+
+  /** The base price is charged (and reviewed) whenever no group offers two or more choices. */
+  readonly hasRealOptionGroup = hasRealOptionGroup;
 
   private prepareProductSubmission(): boolean {
     for (const step of [0, 1]) {

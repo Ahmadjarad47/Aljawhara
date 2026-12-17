@@ -20,6 +20,8 @@ export class CartService {
   // Applied coupon signal
   private appliedCoupon = signal<CouponDto | null>(null);
   private couponValidationResult = signal<CouponValidationResultDto | null>(null);
+  /** The cart subtotal the saved validation was computed for; its amounts only hold while the subtotal is the same. */
+  private couponSubtotal = signal<number | null>(null);
 
   constructor() {
     // Load cart from localStorage on service initialization
@@ -79,6 +81,7 @@ export class CartService {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(value));
       this.assistantOperations = receipts;
       this.cartItems.set(items);
+      this.dropStaleCoupon();
       return true;
     } catch (error) {
       console.error('Error saving cart to storage:', error);
@@ -180,6 +183,8 @@ export class CartService {
    * Returns the localized names of products whose line price changed.
    */
   applyCatalog(products: ReadonlyMap<number, ProductDto | null>, lang: 'ar' | 'en' = 'ar'): string[] {
+    // Another tab may have changed the cart since this one loaded it: start from what is saved now.
+    this.loadCartFromStorage();
     const changed = new Set<string>();
     const items: CartItem[] = [];
     for (const item of this.cartItems()) {
@@ -286,36 +291,60 @@ export class CartService {
         const couponData = JSON.parse(stored);
         this.appliedCoupon.set(couponData.coupon);
         this.couponValidationResult.set(couponData.validationResult);
+        // Saved before subtotals were kept: unknown, so it counts as stale and must be applied again.
+        this.couponSubtotal.set(typeof couponData.subtotal === 'number' ? couponData.subtotal : null);
       }
     } catch (error) {
       console.error('Error loading coupon from storage:', error);
       this.appliedCoupon.set(null);
       this.couponValidationResult.set(null);
+      this.couponSubtotal.set(null);
     }
   }
 
   // Save coupon to localStorage
-  private saveCouponToStorage(coupon: CouponDto | null, validationResult: CouponValidationResultDto | null): void {
+  private saveCouponToStorage(coupon: CouponDto | null, validationResult: CouponValidationResultDto | null,
+      subtotal: number | null = null): void {
     try {
       if (coupon && validationResult) {
         localStorage.setItem(this.COUPON_STORAGE_KEY, JSON.stringify({
           coupon,
-          validationResult
+          validationResult,
+          subtotal
         }));
       } else {
         localStorage.removeItem(this.COUPON_STORAGE_KEY);
       }
       this.appliedCoupon.set(coupon);
       this.couponValidationResult.set(validationResult);
+      this.couponSubtotal.set(validationResult ? subtotal : null);
     } catch (error) {
       console.error('Error saving coupon to storage:', error);
     }
   }
 
   // Apply coupon
-  applyCoupon(coupon: CouponDto, validationResult: CouponValidationResultDto): void {
-    this.saveCouponToStorage(coupon, validationResult);
+  /**
+   * Saves a validated coupon. `forSubtotal` is the order amount the server validated (the cart subtotal when the
+   * request was sent). If the cart changed meanwhile, the amounts are dropped and false is returned.
+   */
+  applyCoupon(coupon: CouponDto, validationResult: CouponValidationResultDto, forSubtotal = this.getTotalPrice()): boolean {
+    this.saveCouponToStorage(coupon, validationResult, forSubtotal);
     this.updateCartItemsWithCouponCode(coupon.code);
+    return this.hasAppliedCoupon();
+  }
+
+  /** The saved validation, only while the subtotal it was computed for is still the cart subtotal. */
+  private currentValidation(): CouponValidationResultDto | null {
+    const result = this.couponValidationResult();
+    const subtotal = this.couponSubtotal();
+    if (!result?.isValid || subtotal === null || Math.abs(subtotal - this.getTotalPrice()) > 0.0005) return null;
+    return result;
+  }
+
+  /** A validation for another subtotal must be checked again: keep the coupon, drop its amounts (as addApprovedShoppingList does). */
+  private dropStaleCoupon(): void {
+    if (this.couponValidationResult() && !this.currentValidation()) this.saveCouponToStorage(this.appliedCoupon(), null);
   }
 
   // Remove applied coupon
@@ -326,30 +355,17 @@ export class CartService {
 
   // Get total price with coupon discount
   getTotalPriceWithDiscount(): number {
-    const subtotal = this.getTotalPrice();
-    const validationResult = this.couponValidationResult();
-    
-    if (validationResult && validationResult.isValid) {
-      return validationResult.finalAmount;
-    }
-    
-    return subtotal;
+    return this.currentValidation()?.finalAmount ?? this.getTotalPrice();
   }
 
   // Get discount amount
   getDiscountAmount(): number {
-    const validationResult = this.couponValidationResult();
-    
-    if (validationResult && validationResult.isValid) {
-      return validationResult.discountAmount;
-    }
-    
-    return 0;
+    return this.currentValidation()?.discountAmount ?? 0;
   }
 
   // Check if coupon is applied
   hasAppliedCoupon(): boolean {
-    return this.appliedCoupon() !== null && this.couponValidationResult()?.isValid === true;
+    return this.appliedCoupon() !== null && this.currentValidation() !== null;
   }
 
   // Get applied coupon

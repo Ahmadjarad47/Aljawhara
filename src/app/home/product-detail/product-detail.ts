@@ -160,10 +160,10 @@ export class ProductDetail implements OnInit, OnDestroy {
     const key = choicesKey(this.choices());
     return this.cartItems().find(item => item.productId === p.id && choicesKey(item.selectedVariants) === key);
   });
-  /** Pieces of this product already in the cart, across every option. */
+  /** Pieces of this product already in the cart, across every option. Flagged lines cannot be ordered and do not count. */
   private readonly inCartTotal = computed(() => {
     const id = this.product()?.id;
-    return this.cartItems().filter(item => item.productId === id).reduce((sum, item) => sum + item.quantity, 0);
+    return this.cartItems().filter(item => item.productId === id && !item.problem).reduce((sum, item) => sum + item.quantity, 0);
   });
   readonly canAddMore = computed(() => this.stockState() !== 'out' && this.inCartTotal() < (this.product()?.totalInStock ?? 0));
 
@@ -341,12 +341,17 @@ export class ProductDetail implements OnInit, OnDestroy {
     }
     const choices = this.choices();
     const { price, optionsText } = resolveLine(product, choices);
+    // A line whose option is gone is replaced by this one: the customer picked the option again.
+    const replaced = this.cartItems().filter(item => item.productId === product.id && item.problem === 'option-gone');
+    const room = product.totalInStock - this.inCartTotal();
+    const quantity = Math.max(1, Math.min(replaced.reduce((sum, item) => sum + item.quantity, 0), room));
+    replaced.forEach(item => this.cartService.removeItem(item.id));
     this.cartService.addItem({
       productId: product.id,
       name: this.name(),
       image: this.images()[0] || '/logo-mark.png',
       price,
-      quantity: 1,
+      quantity,
       ...(Object.keys(choices).length ? { selectedVariants: { ...choices } } : {}),
       ...(optionsText ? { optionsText } : {}),
     });

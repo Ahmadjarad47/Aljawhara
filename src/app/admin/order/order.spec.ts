@@ -106,6 +106,7 @@ describe('Admin orders language and statuses', () => {
     fixture.detectChanges();
     const cells = Array.from(fixture.nativeElement.querySelectorAll('.modal-open tbody tr td:first-child')) as HTMLElement[];
     expect(cells[0].querySelector('.order-item-option')?.textContent?.trim()).toBe('المقاس: كبير');
+    expect(cells[0].querySelector('.order-item-option bdi')?.textContent).toBe('المقاس: كبير');
     expect(cells[1].querySelector('.order-item-option')).toBeNull();
   });
 

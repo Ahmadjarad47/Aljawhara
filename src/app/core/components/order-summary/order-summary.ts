@@ -28,6 +28,7 @@ export class OrderSummaryComponent implements OnInit, OnDestroy {
       guestCheckoutPrompt: 'هل تريد تسجيل الدخول قبل إتمام الطلب؟', guestCheckoutTitle: 'إتمام الشراء كزائر',
       login: 'تسجيل الدخول', continueAsGuest: 'متابعة كزائر', warningTitle: 'تنبيه',
       warningMessage: 'قد تفقد بياناتك إذا تابعت كزائر.', back: 'رجوع',
+      fixLines: 'صحّح الأسطر المعلّمة للمتابعة',
     },
     en: {
       almostThere: 'Almost there', currency: 'KWD', close: 'Close',
@@ -37,6 +38,7 @@ export class OrderSummaryComponent implements OnInit, OnDestroy {
       guestCheckoutPrompt: 'Would you like to sign in before checkout?', guestCheckoutTitle: 'Guest checkout',
       login: 'Sign in', continueAsGuest: 'Continue as guest', warningTitle: 'Warning',
       warningMessage: 'Continuing as a guest may cause you to lose your data.', back: 'Back',
+      fixLines: 'Fix the marked lines to continue',
     },
   } as const;
 

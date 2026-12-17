@@ -34,6 +34,12 @@
           @if (priceChanges().length) {
             <p class="price-notice" role="status">{{ priceNotice() }}</p>
           }
+          @if (unverifiedIds().length) {
+            <p class="price-notice refresh-notice" role="status">
+              {{ t('unverified') }}
+              <button type="button" class="link-action" (click)="retryRefresh()" [disabled]="refreshing()">{{ t('retry') }}</button>
+            </p>
+          }
           <section class="cart-products" aria-labelledby="cart-products-title">
             <div class="products-heading">
               <h2 id="cart-products-title">{{ t('selectedProducts') }} <span>({{ cartItems().length }})</span></h2>
@@ -56,14 +62,15 @@
                       </button>
                     </div>
                     @if (item.optionsText) {
-                      <p class="variant-info">{{ item.optionsText }}</p>
+                      <p class="variant-info"><bdi>{{ item.optionsText }}</bdi></p>
                     } @else if (hasVariants(item)) {
                       <p class="variant-info">{{ getVariantCount(item) }} {{ t('variants') }}</p>
                     }
                     @if (item.problem) {
-                      <p class="line-problem" role="alert">
+                      <p class="line-problem">
                         {{ t(item.problem === 'option-gone' ? 'optionGone' : 'productGone') }}
-                        <a [routerLink]="['/product', item.productId]">{{ t('openProduct') }}</a>
+                        @if (item.problem === 'option-gone') { <a [routerLink]="['/product', item.productId]">{{ t('openProduct') }}</a> }
+                        <button type="button" class="link-action" (click)="removeItem(item.id)">{{ t('removeLine') }}</button>
                       </p>
                     }
                     <div class="unit-price">

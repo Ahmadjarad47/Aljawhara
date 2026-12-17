@@ -18,16 +18,23 @@
         @if (priceChanges().length) {
           <p class="price-notice" role="status">{{ priceNotice() }}</p>
         }
+        @if (unverifiedIds().length) {
+          <p id="checkout-unverified" class="price-notice refresh-notice" role="status">
+            {{ t('unverified') }}
+            <button type="button" class="link-action" (click)="retryRefresh()" [disabled]="refreshing()">{{ t('retry') }}</button>
+          </p>
+        }
         @for (item of cartItems(); track item.id) {
           <div class="summary-item">
             <img [src]="item.image" [alt]="item.name" />
             <div class="item-details">
               <h3>{{ item.name }}</h3>
-              @if (item.optionsText) { <p>{{ item.optionsText }}</p> }
+              @if (item.optionsText) { <p><bdi>{{ item.optionsText }}</bdi></p> }
               @if (item.problem) {
-                <p class="line-problem" role="alert">
+                <p class="line-problem">
                   {{ t(item.problem === 'option-gone' ? 'optionGone' : 'productGone') }}
-                  <a [routerLink]="['/product', item.productId]">{{ t('openProduct') }}</a>
+                  @if (item.problem === 'option-gone') { <a [routerLink]="['/product', item.productId]">{{ t('openProduct') }}</a> }
+                  <button type="button" class="link-action" (click)="removeLine(item.id)">{{ t('removeLine') }}</button>
                 </p>
               }
               <p>{{ t('quantity') }}: {{ item.quantity }}</p>
@@ -48,7 +55,8 @@
       </div>
     </aside>
     <footer class="checkout-actions">
-      <button type="submit" form="shipping-address" class="confirm-order" [disabled]="!canConfirm()">
+      <button type="submit" form="shipping-address" class="confirm-order" [disabled]="!canConfirm()"
+        [attr.aria-describedby]="hasProblems() ? 'checkout-fix-lines' : unverifiedBlocks() ? 'checkout-unverified' : null">
         @if (isSubmitting()) { <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> }
         @else { <span class="action-arrow" aria-hidden="true">→</span> }
         {{ t(isSubmitting() ? 'processing' : 'confirmOrder') }}
@@ -56,6 +64,7 @@
       <a routerLink="/cart" class="back-to-cart" [attr.aria-disabled]="isSubmitting()" [class.busy]="isSubmitting()">
         {{ t('backToCart') }} <span class="back-arrow" aria-hidden="true">←</span>
       </a>
+      <p id="checkout-fix-lines" class="fix-lines" role="status" aria-live="polite">@if (hasProblems()) { {{ t('fixLines') }} }</p>
     </footer>
   </div>
 </div>

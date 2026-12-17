@@ -2,7 +2,7 @@ import { Component, computed, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductVariantUpdateDto, ProductVariantValueUpdateDto } from './product.models';
-import { optionsError, ProductOptions } from './product-options';
+import { hasRealOptionGroup, optionsError, ProductOptions } from './product-options';
 
 @Component({
   selector: 'app-product-options-editor',
@@ -22,6 +22,8 @@ export class ProductOptionsEditor {
   disabled = input(false);
   idPrefix = input('product-options');
   error = computed(() => optionsError(this.variants(), this.language()));
+  /** A group with more than one value is a real choice; with none, the base price is charged and must be entered. */
+  hasRealGroup = computed(() => hasRealOptionGroup(this.variants()));
   private previousOptions: ProductOptions = [];
   readonly presets: ('size' | 'color' | 'pack')[] = ['size', 'color', 'pack'];
 

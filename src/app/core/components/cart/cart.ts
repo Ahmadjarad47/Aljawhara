@@ -85,9 +85,13 @@ export class Cart implements OnInit, OnDestroy {
       variants: 'متغيرات',
       total: 'الإجمالي',
       quantity: 'الكمية',
-      optionGone: 'اختر الخيار من جديد',
+      optionGone: 'اختر الخيار من جديد أو احذف هذا السطر',
       productGone: 'هذا المنتج لم يعد متوفراً',
       openProduct: 'افتح المنتج',
+      removeLine: 'احذف السطر',
+      unverified: 'تعذر التحقق من الأسعار الحالية',
+      retry: 'إعادة المحاولة',
+      couponCartChanged: 'تغيّرت السلة أثناء التحقق من الكوبون، طبّقه مرة أخرى.',
       priceChanged: 'تغيّر سعر: {names}'
     },
     en: {
@@ -133,9 +137,13 @@ export class Cart implements OnInit, OnDestroy {
       variants: 'variants',
       total: 'Total',
       quantity: 'Quantity',
-      optionGone: 'Choose the option again',
+      optionGone: 'Choose the option again or remove this line',
       productGone: 'This product is no longer available',
       openProduct: 'Open product',
+      removeLine: 'Remove line',
+      unverified: "Couldn't check current prices",
+      retry: 'Retry',
+      couponCartChanged: 'Your cart changed while the coupon was being checked. Apply it again.',
       priceChanged: 'Price changed: {names}'
     }
   };
@@ -246,9 +254,13 @@ export class Cart implements OnInit, OnDestroy {
           }
           
           if (result.isValid && result.coupon) {
-            this.cartService.applyCoupon(result.coupon, result);
-            this.couponCode = '';
-            this.couponError = '';
+            // The amounts belong to the subtotal that was sent; a cart change meanwhile needs a new check.
+            if (this.cartService.applyCoupon(result.coupon, result, validationDto.orderAmount)) {
+              this.couponCode = '';
+              this.couponError = '';
+            } else {
+              this.couponError = this.t('couponCartChanged');
+            }
           } else {
             this.couponError = result.message || this.t('invalidCoupon');
           }
@@ -286,11 +298,25 @@ export class Cart implements OnInit, OnDestroy {
     return this.t('priceChanged').replace('{names}', this.priceChanges().join(separator));
   }
 
+  /** Products whose current price could not be read; the cart only warns, checkout decides whether to wait. */
+  unverifiedIds = signal<number[]>([]);
+  refreshing = signal(false);
+
+  retryRefresh(): void {
+    if (!this.refreshing()) void this.refreshCart();
+  }
+
   private async refreshCart(): Promise<void> {
+    this.refreshing.set(true);
     try {
-      this.priceChanges.set((await this.cartRefresh.refresh(this.currentLanguage())).changed);
+      const result = await this.cartRefresh.refresh(this.currentLanguage());
+      this.priceChanges.set(result.changed);
+      this.unverifiedIds.set(result.unverifiedIds);
     } catch {
       // Keep the saved cart; the server checks every line again at checkout.
+      this.unverifiedIds.set([...new Set(this.cartItems().map(item => item.productId))]);
+    } finally {
+      this.refreshing.set(false);
     }
   }
 
